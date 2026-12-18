@@ -1,0 +1,2123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>THE MOTION LAB: ESCAPE PROTOCOL</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Orbitron for sci-fi lab aesthetic -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+  <!-- QRCode.js for real scannable QR codes -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Tone.js for procedural sci-fi sound effects (no external URLs) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <style>
+    :root {
+      --bg-deep: #0B1120;
+      --bg-panel: #111A2E;
+      --cyan: #22D3EE;
+      --emerald: #10B981;
+      --amber: #F59E0B;
+      --rose: #F43F5E;
+      --silver: #E2E8F0;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at 20% 20%, #132240 0%, #0B1120 55%, #060A14 100%);
+      color: var(--silver);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .font-sci { font-family: 'Orbitron', 'Inter', sans-serif; }
+
+    /* Subtle futuristic grid background */
+    .lab-grid-bg {
+      background-image:
+        linear-gradient(rgba(34, 211, 238, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(34, 211, 238, 0.04) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+
+    /* Glassmorphism panels */
+    .glass-panel {
+      background: rgba(17, 26, 46, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(34, 211, 238, 0.22);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+
+    /* Futuristic buttons */
+    .btn-sci {
+      position: relative;
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 4px 16px rgba(34, 211, 238, 0.25);
+    }
+    .btn-sci:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(34, 211, 238, 0.45);
+    }
+    .btn-sci:active:not(:disabled) { transform: translateY(0px) scale(0.98); }
+    .btn-sci:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Canvas container */
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    /* Animations */
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 12px rgba(34, 211, 238, 0.4); }
+      50% { box-shadow: 0 0 26px rgba(34, 211, 238, 0.85); }
+    }
+    .glow-pulse { animation: pulseGlow 2.2s infinite; }
+
+    @keyframes floatY {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .float-slow { animation: floatY 3s ease-in-out infinite; }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0B1120; }
+    ::-webkit-scrollbar-thumb { background: #1E3A5F; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #22D3EE; }
+
+    /* Toast notification */
+    #toast {
+      transition: all 0.3s ease;
+    }
+  </style>
+</head>
+<body class="lab-grid-bg flex flex-col min-h-screen">
+
+  <!-- TOP NAVIGATION HEADER -->
+  <header class="glass-panel sticky top-0 z-40 px-4 py-2.5 flex items-center justify-between border-b border-cyan-500/20">
+    <div class="flex items-center gap-3 cursor-pointer" onclick="app.goHome()">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/30">
+        <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6l2.1-2.1"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="font-sci text-sm sm:text-base font-bold tracking-wider text-white leading-tight">
+          THE MOTION LAB
+        </h1>
+        <p class="text-[10px] sm:text-xs text-cyan-400 tracking-widest font-semibold uppercase">Escape Protocol</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button onclick="app.toggleSound()" id="soundBtn" class="p-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition" title="Toggle Sound">
+        🔊
+      </button>
+      <button onclick="app.openLeaderboard()" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition">
+        🏆 Leaderboard
+      </button>
+      <button onclick="app.openHostAuth()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 text-cyan-300/90 text-xs font-semibold border border-cyan-500/30 transition" title="Administrative Access">
+        🛡️ <span class="hidden sm:inline">Host Dashboard</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- TOAST NOTIFICATION (Replaces alert()) -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-xl glass-panel text-sm font-semibold text-white border-cyan-400/50 shadow-2xl opacity-0 pointer-events-none">
+    Notification
+  </div>
+
+  <!-- MAIN APP CONTAINER -->
+  <main class="flex-1 flex flex-col items-center justify-center p-3 sm:p-5 w-full max-w-6xl mx-auto">
+
+    <!-- 1. LANDING / HOME VIEW -->
+    <section id="view-home" class="w-full flex flex-col items-center text-center gap-6 py-4">
+      <div class="glass-panel rounded-3xl p-6 sm:p-10 w-full max-w-4xl relative overflow-hidden">
+        <!-- Decorative glow -->
+        <div class="absolute -top-24 -right-24 w-64 h-64 bg-cyan-500/15 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute -bottom-24 -left-24 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="relative z-10 grid md:grid-cols-2 gap-8 items-center">
+          <!-- Left: Hero Text & CTA -->
+          <div class="text-left flex flex-col gap-4">
+            <span class="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-xs font-bold tracking-wider uppercase">
+              ⚡ Open Access • Kinesiology 2
+            </span>
+            <h2 class="font-sci text-3xl sm:text-4xl lg:text-5xl font-black text-white leading-tight">
+              THE MOTION LAB:<br>
+              <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-emerald-400">ESCAPE PROTOCOL</span>
+            </h2>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+              Guide <strong class="text-white">MOTION BOT – The Lab Explorer</strong> through three high-tech maze bays. Unlock checkpoints by mastering <strong class="text-cyan-300">Chapter II: Joint Classification (Pages 6–10)</strong>. No host approval required!
+            </p>
+
+            <!-- Player Name -->
+            <div class="flex flex-col gap-1.5 mt-1">
+              <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Explorer Callsign</label>
+              <input id="playerNameInput" type="text" maxlength="20" placeholder="Enter your name (e.g. Alex)"
+                class="w-full px-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-cyan-400 focus:outline-none text-white font-medium text-sm" />
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
+              <button onclick="app.startSolo()" class="btn-sci px-5 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-sci font-bold text-sm tracking-wide flex items-center justify-center gap-2">
+                🚀 SOLO MODE
+              </button>
+              <button onclick="app.openTeamLobby()" class="btn-sci px-5 py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-slate-950 font-sci font-bold text-sm tracking-wide flex items-center justify-center gap-2">
+                👥 TEAM MODE (2–5)
+              </button>
+            </div>
+            <button onclick="app.openLeaderboard()" class="sm:hidden w-full py-2.5 rounded-xl bg-slate-800/80 text-slate-200 text-xs font-semibold border border-slate-700">
+              🏆 View Leaderboard
+            </button>
+          </div>
+
+          <!-- Right: Live Motion Bot 3D-Styled Preview -->
+          <div class="flex flex-col items-center justify-center">
+            <div class="w-64 h-64 sm:w-72 sm:h-72 rounded-3xl bg-slate-950/70 border border-cyan-500/30 shadow-2xl relative flex items-center justify-center overflow-hidden glow-pulse">
+              <canvas id="heroBotCanvas" class="w-full h-full"></canvas>
+              <div class="absolute bottom-3 px-3 py-1 rounded-full bg-slate-900/90 border border-cyan-400/30 text-[11px] font-sci text-cyan-300 tracking-wider">
+                MOTION BOT v3.0
+              </div>
+            </div>
+            <div class="flex gap-4 mt-4 text-xs text-slate-400 font-medium">
+              <span>🧩 3 Maze Levels</span>
+              <span>📚 45 Questions</span>
+              <span>⏱️ 8–12 Min</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Feature Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-4xl">
+        <div class="glass-panel rounded-2xl p-4 text-left border-slate-700/60">
+          <div class="text-cyan-400 font-sci text-xs font-bold mb-1">LEVEL 1 • EASY</div>
+          <div class="text-white font-bold text-sm">Biomechanics Bay</div>
+          <div class="text-slate-400 text-xs mt-1">15 Q Bank • Diarthrodial joint basics & movements</div>
+        </div>
+        <div class="glass-panel rounded-2xl p-4 text-left border-slate-700/60">
+          <div class="text-amber-400 font-sci text-xs font-bold mb-1">LEVEL 2 • MEDIUM</div>
+          <div class="text-white font-bold text-sm">Stability Vault</div>
+          <div class="text-slate-400 text-xs mt-1">15 Q Bank • Stability vs mobility & factors</div>
+        </div>
+        <div class="glass-panel rounded-2xl p-4 text-left border-slate-700/60">
+          <div class="text-emerald-400 font-sci text-xs font-bold mb-1">LEVEL 3 • HARD</div>
+          <div class="text-white font-bold text-sm">Kinematics Core</div>
+          <div class="text-slate-400 text-xs mt-1">15 Q Bank • Ligaments, muscles & proprioception</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. TEAM LOBBY VIEW (Open Access, QR Code, 2-5 Players, BroadcastChannel Sync) -->
+    <section id="view-team" class="hidden w-full max-w-4xl glass-panel rounded-3xl p-5 sm:p-8">
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h2 class="font-sci text-xl sm:text-2xl font-bold text-white">👥 TEAM MODE LOBBY</h2>
+          <p class="text-xs text-slate-400 mt-0.5">2–5 Players • No Host Approval Required • Live Sync Enabled</p>
+        </div>
+        <button onclick="app.goHome()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">← Back</button>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-6">
+        <!-- Create / Join Controls -->
+        <div class="flex flex-col gap-4">
+          <div class="p-4 rounded-2xl bg-slate-900/80 border border-emerald-500/30">
+            <h3 class="font-bold text-emerald-400 text-sm mb-2">Create a New Team Room</h3>
+            <p class="text-xs text-slate-400 mb-3">Generate a unique 6-character code and scannable QR code to share with teammates.</p>
+            <button onclick="app.createTeamRoom()" class="btn-sci w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-sci font-bold text-xs tracking-wider">
+              + CREATE ROOM
+            </button>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-slate-900/80 border border-cyan-500/30">
+            <h3 class="font-bold text-cyan-400 text-sm mb-2">Join Existing Team</h3>
+            <div class="flex gap-2">
+              <input id="joinCodeInput" type="text" maxlength="6" placeholder="ROOM CODE"
+                class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white font-sci uppercase text-sm tracking-widest focus:border-cyan-400 focus:outline-none" />
+              <button onclick="app.joinTeamRoom()" class="btn-sci px-4 py-2 rounded-xl bg-cyan-500 text-slate-950 font-sci font-bold text-xs">
+                JOIN
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Room Add Local Player (Pass-and-Play) -->
+          <div id="teamAddLocalBox" class="hidden p-4 rounded-2xl bg-slate-900/80 border border-slate-700">
+            <h3 class="font-bold text-white text-xs uppercase tracking-wider mb-2">Add Local Teammate (Pass-and-Play)</h3>
+            <div class="flex gap-2">
+              <input id="localTeammateInput" type="text" maxlength="18" placeholder="Teammate name"
+                class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:border-cyan-400 focus:outline-none" />
+              <button onclick="app.addLocalTeammate()" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold">
+                + Add
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Room Details & QR Code -->
+        <div class="flex flex-col items-center justify-center p-5 rounded-2xl bg-slate-950/70 border border-slate-800 text-center min-h-[260px]">
+          <div id="teamNoRoomState" class="text-slate-500 text-sm">
+            Create or join a team room to view your Room Code, scannable QR code, and squad roster.
+          </div>
+
+          <div id="teamActiveState" class="hidden w-full flex flex-col items-center gap-3">
+            <div class="text-xs text-slate-400 uppercase tracking-wider">Room Code</div>
+            <div class="flex items-center gap-2">
+              <span id="displayRoomCode" class="font-sci text-2xl sm:text-3xl font-black text-cyan-400 tracking-[0.2em]">------</span>
+              <button onclick="app.copyRoomLink()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700">
+                Copy Link
+              </button>
+            </div>
+
+            <!-- Real QR Code Container -->
+            <div id="qrCodeContainer" class="p-3 bg-white rounded-2xl shadow-lg my-1"></div>
+            <p class="text-[11px] text-slate-400">Scan to join directly — no password needed</p>
+
+            <!-- Squad List -->
+            <div class="w-full text-left mt-2">
+              <div class="flex justify-between text-xs font-bold text-slate-300 mb-1.5">
+                <span>Squad Roster</span>
+                <span id="teamCountLabel">1/5 Players</span>
+              </div>
+              <ul id="teamRosterList" class="space-y-1.5 text-xs"></ul>
+            </div>
+
+            <button id="startTeamGameBtn" onclick="app.startTeamGame()" class="btn-sci w-full mt-2 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-sci font-bold text-sm tracking-wider">
+              🚀 START TEAM MISSION
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. ACTIVE GAME VIEW -->
+    <section id="view-game" class="hidden w-full flex flex-col gap-3">
+      <!-- Top Game HUD -->
+      <div class="glass-panel rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+        <div class="flex items-center gap-3">
+          <span id="hudLevelBadge" class="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 font-sci font-bold text-xs">
+            LVL 1
+          </span>
+          <div>
+            <div id="hudLevelName" class="font-bold text-white leading-tight">Biomechanics Bay</div>
+            <div id="hudActivePlayer" class="text-[11px] text-emerald-400 font-semibold">Explorer</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-4 sm:gap-6">
+          <div class="text-center">
+            <div class="text-[10px] text-slate-400 uppercase font-bold">Checkpoints</div>
+            <div id="hudCheckpoints" class="font-sci font-bold text-cyan-300">0/5</div>
+          </div>
+          <div class="text-center">
+            <div class="text-[10px] text-slate-400 uppercase font-bold">Score</div>
+            <div id="hudScore" class="font-sci font-bold text-emerald-400">0</div>
+          </div>
+          <div class="text-center">
+            <div class="text-[10px] text-slate-400 uppercase font-bold">Time</div>
+            <div id="hudTimer" class="font-sci font-bold text-white">00:00</div>
+          </div>
+          <div class="text-center hidden sm:block">
+            <div class="text-[10px] text-slate-400 uppercase font-bold">Streak</div>
+            <div id="hudStreak" class="font-sci font-bold text-amber-400">🔥 0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Canvas Maze Area -->
+      <div class="relative w-full aspect-[16/10] sm:aspect-[16/9] max-h-[60vh] glass-panel rounded-3xl overflow-hidden border border-cyan-500/30 shadow-2xl">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Hint / Objective Pill -->
+        <div id="hudObjective" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-slate-950/85 border border-cyan-400/40 text-cyan-200 text-[11px] sm:text-xs font-semibold shadow-lg whitespace-nowrap">
+          Navigate Motion Bot to a glowing Checkpoint!
+        </div>
+
+        <!-- Paused Overlay -->
+        <div id="pausedOverlay" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center z-20">
+          <div class="font-sci text-3xl font-black text-amber-400 tracking-widest mb-2">PAUSED</div>
+          <p class="text-slate-300 text-sm mb-4">Game paused by Host Dashboard</p>
+          <button onclick="app.resumeGame()" class="btn-sci px-6 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-sci font-bold text-xs">RESUME</button>
+        </div>
+      </div>
+
+      <!-- Bottom Power-Ups & Mobile D-Pad Row -->
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+        <!-- Power-Ups Bar -->
+        <div class="glass-panel rounded-2xl p-2 flex flex-wrap justify-center gap-2 w-full sm:w-auto">
+          <button id="pu-fifty" onclick="app.usePowerUp('fifty')" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/30 text-xs font-bold text-cyan-300 flex items-center gap-1 transition disabled:opacity-30">
+            ✂️ 50/50 <span class="bg-slate-950 px-1.5 rounded text-[10px]" id="pu-fifty-cnt">2</span>
+          </button>
+          <button id="pu-freeze" onclick="app.usePowerUp('freeze')" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-sky-500/30 text-xs font-bold text-sky-300 flex items-center gap-1 transition disabled:opacity-30">
+            ❄️ +10s <span class="bg-slate-950 px-1.5 rounded text-[10px]" id="pu-freeze-cnt">2</span>
+          </button>
+          <button id="pu-shield" onclick="app.usePowerUp('shield')" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-500/30 text-xs font-bold text-emerald-300 flex items-center gap-1 transition disabled:opacity-30">
+            🛡️ Shield <span class="bg-slate-950 px-1.5 rounded text-[10px]" id="pu-shield-cnt">2</span>
+          </button>
+          <button id="pu-hint" onclick="app.usePowerUp('hint')" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/30 text-xs font-bold text-amber-300 flex items-center gap-1 transition disabled:opacity-30">
+            💡 Hint <span class="bg-slate-950 px-1.5 rounded text-[10px]" id="pu-hint-cnt">2</span>
+          </button>
+          <button id="pu-double" onclick="app.usePowerUp('double')" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-purple-500/30 text-xs font-bold text-purple-300 flex items-center gap-1 transition disabled:opacity-30">
+            ✨ 2x XP <span class="bg-slate-950 px-1.5 rounded text-[10px]" id="pu-double-cnt">1</span>
+          </button>
+        </div>
+
+        <!-- On-Screen Touch D-Pad -->
+        <div class="glass-panel rounded-2xl p-2 flex items-center gap-2">
+          <button onclick="app.moveBy(0, -1)" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-cyan-500/20 border border-slate-600 text-white font-bold active:scale-95">▲</button>
+          <button onclick="app.moveBy(-1, 0)" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-cyan-500/20 border border-slate-600 text-white font-bold active:scale-95">◄</button>
+          <button onclick="app.moveBy(0, 1)" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-cyan-500/20 border border-slate-600 text-white font-bold active:scale-95">▼</button>
+          <button onclick="app.moveBy(1, 0)" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-cyan-500/20 border border-slate-600 text-white font-bold active:scale-95">►</button>
+          <span class="hidden lg:inline text-[11px] text-slate-400 pl-2 pr-1">WASD / Arrows / Click</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. LEVEL COMPLETE OVERLAY MODAL -->
+    <div id="modal-level-complete" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-md w-full text-center border-emerald-400/50">
+        <div class="text-5xl mb-2">🚪✨</div>
+        <h3 class="font-sci text-2xl font-black text-emerald-400">SECTOR UNLOCKED!</h3>
+        <p id="lcSubtitle" class="text-slate-300 text-sm mt-1">Biomechanics Bay Complete</p>
+        <div class="grid grid-cols-2 gap-3 my-5">
+          <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-700">
+            <div class="text-[10px] text-slate-400 uppercase font-bold">Total Score</div>
+            <div id="lcScore" class="font-sci text-xl font-bold text-white">0</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-700">
+            <div class="text-[10px] text-slate-400 uppercase font-bold">Accuracy</div>
+            <div id="lcAccuracy" class="font-sci text-xl font-bold text-cyan-300">100%</div>
+          </div>
+        </div>
+        <button onclick="app.nextLevel()" class="btn-sci w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-sci font-bold text-sm tracking-wider">
+          PROCEED TO NEXT LEVEL →
+        </button>
+      </div>
+    </div>
+
+    <!-- 5. FINAL VICTORY VIEW -->
+    <section id="view-victory" class="hidden w-full max-w-3xl glass-panel rounded-3xl p-6 sm:p-10 text-center">
+      <div class="w-44 h-44 mx-auto rounded-3xl bg-slate-950/80 border border-emerald-400/40 shadow-2xl mb-4 overflow-hidden">
+        <canvas id="victoryBotCanvas" class="w-full h-full"></canvas>
+      </div>
+      <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-sci text-xs font-bold mb-2">
+        PROTOCOL COMPLETE
+      </span>
+      <h2 class="font-sci text-3xl sm:text-4xl font-black text-white">MISSION ACCOMPLISHED!</h2>
+      <p class="text-slate-300 text-sm mt-2">Motion Bot escaped all 3 Motion Lab sectors. Here is your final report:</p>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-6">
+        <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-700">
+          <div class="text-[10px] text-slate-400 uppercase font-bold">Final Score</div>
+          <div id="vicScore" class="font-sci text-xl font-black text-emerald-400">0</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-700">
+          <div class="text-[10px] text-slate-400 uppercase font-bold">Accuracy</div>
+          <div id="vicAccuracy" class="font-sci text-xl font-black text-cyan-400">0%</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-700">
+          <div class="text-[10px] text-slate-400 uppercase font-bold">Total Time</div>
+          <div id="vicTime" class="font-sci text-xl font-black text-white">00:00</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-700">
+          <div class="text-[10px] text-slate-400 uppercase font-bold">Rank</div>
+          <div id="vicRank" class="font-sci text-xl font-black text-amber-400">A+</div>
+        </div>
+      </div>
+
+      <div id="vicTeamBreakdown" class="hidden mb-6 text-left p-4 rounded-2xl bg-slate-900/70 border border-slate-700">
+        <h4 class="font-sci text-xs font-bold text-cyan-300 mb-2">TEAM STANDINGS</h4>
+        <div id="vicTeamList" class="space-y-1.5 text-sm"></div>
+      </div>
+
+      <div class="flex flex-wrap justify-center gap-3">
+        <button onclick="app.startSolo()" class="btn-sci px-6 py-3 rounded-xl bg-cyan-500 text-slate-950 font-sci font-bold text-xs tracking-wider">
+          🔄 PLAY AGAIN
+        </button>
+        <button onclick="app.openLeaderboard()" class="px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-sci font-bold text-xs border border-slate-600">
+          🏆 LEADERBOARD
+        </button>
+        <button onclick="app.goHome()" class="px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-sci font-bold text-xs border border-slate-700">
+          🏠 HOME
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- QUESTION MODAL -->
+  <div id="modal-question" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div class="glass-panel rounded-3xl p-5 sm:p-7 max-w-2xl w-full border-cyan-400/50 my-auto">
+      <!-- Header -->
+      <div class="flex items-center justify-between gap-3 mb-3">
+        <div class="flex items-center gap-2">
+          <span id="qTypeBadge" class="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 font-sci text-[10px] font-bold uppercase">MCQ</span>
+          <span id="qDiffBadge" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-sci text-[10px] font-bold uppercase">EASY</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="qActiveBuffs" class="text-xs font-bold text-amber-300"></span>
+          <div id="qTimerDisplay" class="font-sci text-lg font-black text-white bg-slate-900 px-3 py-1 rounded-xl border border-slate-700">20s</div>
+        </div>
+      </div>
+
+      <!-- Timer bar -->
+      <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden mb-4">
+        <div id="qTimerBar" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-200" style="width: 100%;"></div>
+      </div>
+
+      <!-- Hint Box -->
+      <div id="qHintBox" class="hidden mb-3 px-4 py-2 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs font-medium"></div>
+
+      <!-- Question Text -->
+      <h3 id="qText" class="text-white text-base sm:text-lg font-bold leading-snug mb-3">Question text here</h3>
+
+      <!-- Power-Ups Inside Active Question Modal (FIX 2) -->
+      <div id="qPowerUpsBar" class="mb-4 p-2 rounded-2xl bg-slate-900/90 border border-cyan-500/25 flex flex-wrap items-center justify-center gap-2">
+        <button id="q-pu-fifty" onclick="app.usePowerUp('fifty')" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/30 text-[11px] sm:text-xs font-bold text-cyan-300 flex items-center gap-1 transition disabled:opacity-35 disabled:cursor-not-allowed">
+          ✂️ 50/50 <span class="bg-slate-950 px-1.5 rounded text-[10px]" id="q-pu-fifty-cnt">2</span>
+        </button>
+        <button id="q-pu-freeze" onclick="app.usePowerUp('freeze')" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-sky-500/30 text-[11px] sm:text-xs font-bold text-sky-300 flex items-center gap-1 transition disabled:opacity-35 disabled:cursor-not-allowed">
+          ❄️ Time Freeze <span class="bg-slate-950 px-1.5 rounded text-[10px]" id="q-pu-freeze-cnt">2</span>
+        </button>
+        <button id="q-pu-shield" onclick="app.usePowerUp('shield')" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-500/30 text-[11px] sm:text-xs font-bold text-emerald-300 flex items-center gap-1 transition disabled:opacity-35 disabled:cursor-not-allowed">
+          🛡️ Shield <span class="bg-slate-950 px-1.5 rounded text-[10px]" id="q-pu-shield-cnt">2</span>
+        </button>
+        <button id="q-pu-hint" onclick="app.usePowerUp('hint')" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/30 text-[11px] sm:text-xs font-bold text-amber-300 flex items-center gap-1 transition disabled:opacity-35 disabled:cursor-not-allowed">
+          💡 Hint <span class="bg-slate-950 px-1.5 rounded text-[10px]" id="q-pu-hint-cnt">2</span>
+        </button>
+        <button id="q-pu-double" onclick="app.usePowerUp('double')" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-purple-500/30 text-[11px] sm:text-xs font-bold text-purple-300 flex items-center gap-1 transition disabled:opacity-35 disabled:cursor-not-allowed">
+          ✨ Energy Boost <span class="bg-slate-950 px-1.5 rounded text-[10px]" id="q-pu-double-cnt">1</span>
+        </button>
+      </div>
+
+      <!-- Options / Answer Area -->
+      <div id="qOptionsArea" class="space-y-2.5"></div>
+
+      <!-- Explanation & Continue -->
+      <div id="qFeedbackBox" class="hidden mt-5 p-4 rounded-2xl border">
+        <div id="qFeedbackTitle" class="font-sci font-bold text-sm mb-1"></div>
+        <p id="qExplanation" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+        <button onclick="app.closeQuestionModal()" class="btn-sci mt-4 w-full py-2.5 rounded-xl bg-cyan-500 text-slate-950 font-sci font-bold text-xs tracking-wider">
+          CONTINUE MISSION →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEADERBOARD MODAL -->
+  <div id="modal-leaderboard" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl p-6 max-w-lg w-full">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-sci text-xl font-bold text-white">🏆 LEADERBOARD</h3>
+        <button onclick="app.closeModal('modal-leaderboard')" class="text-slate-400 hover:text-white text-xl font-bold">✕</button>
+      </div>
+      <div id="leaderboardList" class="space-y-2 max-h-72 overflow-y-auto pr-1 text-sm"></div>
+      <div class="mt-4 flex justify-end">
+        <button onclick="app.closeModal('modal-leaderboard')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOST AUTH MODAL -->
+  <div id="modal-host-auth" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl p-6 max-w-sm w-full text-center border-cyan-500/40">
+      <div class="text-3xl mb-2">🛡️</div>
+      <h3 class="font-sci text-lg font-bold text-white mb-1">HOST DASHBOARD</h3>
+      <p class="text-xs text-slate-400 mb-4">Enter administrator password. (Not required for players.)</p>
+      <input id="hostPasswordInput" type="password" placeholder="Password" onkeydown="if(event.key==='Enter') app.verifyHost()"
+        class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm text-center focus:border-cyan-400 focus:outline-none mb-3" />
+      <p id="hostAuthError" class="hidden text-rose-400 text-xs mb-3 font-semibold">Incorrect password.</p>
+      <div class="flex gap-2">
+        <button onclick="app.closeModal('modal-host-auth')" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Cancel</button>
+        <button onclick="app.verifyHost()" class="flex-1 btn-sci py-2.5 rounded-xl bg-cyan-500 text-slate-950 font-sci font-bold text-xs">UNLOCK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOST DASHBOARD MODAL -->
+  <div id="modal-host-dashboard" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-5 overflow-y-auto">
+    <div class="glass-panel rounded-3xl p-5 sm:p-7 max-w-5xl w-full max-h-[92vh] flex flex-col border-cyan-400/40">
+      <!-- Top Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-700/80">
+        <div>
+          <h2 class="font-sci text-lg sm:text-xl font-black text-cyan-400">🛡️ HOST DASHBOARD</h2>
+          <p class="text-[11px] text-slate-400">Administrative Control, Live Monitoring & Question Bank Manager</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="app.exportReport('csv')" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold">Export CSV</button>
+          <button onclick="app.exportReport('json')" class="px-3 py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-xs font-bold">Export JSON</button>
+          <button onclick="app.closeModal('modal-host-dashboard')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">Close ✕</button>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="flex gap-2 my-3 overflow-x-auto pb-1">
+        <button onclick="app.switchHostTab('overview')" class="host-tab px-4 py-1.5 rounded-xl bg-cyan-500 text-slate-950 font-bold text-xs whitespace-nowrap" data-tab="overview">Controls & Live Stats</button>
+        <button onclick="app.switchHostTab('questions')" class="host-tab px-4 py-1.5 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs whitespace-nowrap" data-tab="questions">Question Bank (45)</button>
+        <button onclick="app.switchHostTab('settings')" class="host-tab px-4 py-1.5 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs whitespace-nowrap" data-tab="settings">Timers & Power-Ups</button>
+      </div>
+
+      <!-- Scrollable Body -->
+      <div class="flex-1 overflow-y-auto pr-1 space-y-4">
+        <!-- TAB 1: Overview & Controls -->
+        <div id="host-tab-overview" class="space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-700">
+              <div class="text-[10px] text-slate-400 uppercase font-bold">Active Level</div>
+              <div id="hdLevel" class="font-sci text-lg font-bold text-cyan-400">1</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-700">
+              <div class="text-[10px] text-slate-400 uppercase font-bold">Current Score</div>
+              <div id="hdScore" class="font-sci text-lg font-bold text-emerald-400">0</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-700">
+              <div class="text-[10px] text-slate-400 uppercase font-bold">Active Players</div>
+              <div id="hdPlayersCount" class="font-sci text-lg font-bold text-white">1</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-700">
+              <div class="text-[10px] text-slate-400 uppercase font-bold">Total Q Bank</div>
+              <div id="hdTotalQs" class="font-sci text-lg font-bold text-amber-400">45</div>
+            </div>
+          </div>
+
+          <!-- Game Controls -->
+          <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-700 flex flex-wrap gap-2 items-center justify-between">
+            <span class="font-bold text-sm text-white">Live Game Controls</span>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="app.hostControl('start')" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">▶ Start Solo</button>
+              <button onclick="app.hostControl('pause')" class="px-3.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">⏸ Pause</button>
+              <button onclick="app.hostControl('resume')" class="px-3.5 py-1.5 rounded-xl bg-cyan-500 text-slate-950 font-bold text-xs">▶ Resume</button>
+              <button onclick="app.hostControl('restart')" class="px-3.5 py-1.5 rounded-xl bg-rose-500 text-white font-bold text-xs">↺ Restart</button>
+            </div>
+          </div>
+
+          <!-- Active Room & Player Table -->
+          <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-700">
+            <h4 class="font-bold text-sm text-white mb-2">Active Room & Player Monitoring</h4>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="text-slate-400 border-b border-slate-700">
+                  <tr>
+                    <th class="py-2 pr-3">Player</th>
+                    <th class="py-2 pr-3">Room</th>
+                    <th class="py-2 pr-3">Score</th>
+                    <th class="py-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="hdPlayersTable" class="divide-y divide-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Question Bank Manager -->
+        <div id="host-tab-questions" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <select id="hdBankFilter" onchange="app.renderHostQuestions()" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold">
+              <option value="1">Level 1 – Biomechanics Bay (Easy)</option>
+              <option value="2">Level 2 – Stability Vault (Medium)</option>
+              <option value="3">Level 3 – Kinematics Core (Hard)</option>
+            </select>
+            <button onclick="app.addBlankHostQuestion()" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">+ Add New MCQ</button>
+          </div>
+          <div id="hdQuestionsList" class="space-y-2"></div>
+        </div>
+
+        <!-- TAB 3: Timers & Power-Ups -->
+        <div id="host-tab-settings" class="hidden space-y-4">
+          <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-700 grid sm:grid-cols-3 gap-4">
+            <div>
+              <label class="text-xs text-slate-400 font-bold">MCQ Timer (sec)</label>
+              <input id="cfgTimerMcq" type="number" min="5" max="90" value="20" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-400 font-bold">True/False Timer (sec)</label>
+              <input id="cfgTimerTf" type="number" min="5" max="90" value="15" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-400 font-bold">Matching Timer (sec)</label>
+              <input id="cfgTimerMatch" type="number" min="10" max="120" value="25" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm" />
+            </div>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-700 space-y-2">
+            <h4 class="font-bold text-sm text-white mb-2">Power-Up Toggles</h4>
+            <label class="flex items-center gap-2 text-sm"><input id="cfgPuFifty" type="checkbox" checked class="accent-cyan-400" /> Enable 50/50</label>
+            <label class="flex items-center gap-2 text-sm"><input id="cfgPuFreeze" type="checkbox" checked class="accent-cyan-400" /> Enable Time Freeze (+10s)</label>
+            <label class="flex items-center gap-2 text-sm"><input id="cfgPuShield" type="checkbox" checked class="accent-cyan-400" /> Enable Shield</label>
+            <label class="flex items-center gap-2 text-sm"><input id="cfgPuHint" type="checkbox" checked class="accent-cyan-400" /> Enable Hint Scan</label>
+            <label class="flex items-center gap-2 text-sm"><input id="cfgPuDouble" type="checkbox" checked class="accent-cyan-400" /> Enable Double XP</label>
+          </div>
+
+          <button onclick="app.saveHostSettings()" class="btn-sci px-6 py-2.5 rounded-xl bg-cyan-500 text-slate-950 font-sci font-bold text-xs">
+            SAVE SETTINGS
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ============================================================================
+   EDUCATIONAL QUESTION BANKS (45 TOTAL)
+   Strictly derived from Chapter II – Joint Classification 2026.pdf (Pages 6–10)
+   Each Level: 11 MCQ, 2 True/False, 2 Matching
+   ============================================================================ */
+const DEFAULT_QUESTION_BANKS = {
+  1: [
+    // Level 1 – Easy (11 MCQ)
+    { id: 'l1-m1', type: 'mcq', diff: 'Easy', q: 'Which diarthrodial joint type is characterized by two flat, plane bony surfaces that permit limited gliding movement?', options: ['Arthrodial (gliding/plane) joint', 'Enarthrodial (ball-and-socket) joint', 'Ginglymus (hinge) joint', 'Trochoidal (pivot) joint'], answer: 0, hint: 'Think of flat surfaces like the carpal bones of the wrist.', exp: 'Page 6: An arthrodial (gliding, plane) joint has two flat or plane bony surfaces that butt against each other, permitting limited gliding movement.' },
+    { id: 'l1-m2', type: 'mcq', diff: 'Easy', q: 'Which of the following is a classic example of an arthrodial (gliding) joint?', options: ['Hip (acetabularfemoral) joint', 'Carpal bones of the wrist', 'Elbow (humeroulnar) joint', 'Thumb carpometacarpal joint'], answer: 1, hint: 'Look at the small flat bones in the wrist or foot.', exp: 'Page 6: Examples of arthrodial joints are the carpal bones of the wrist and the tarsometatarsal joints of the foot.' },
+    { id: 'l1-m3', type: 'mcq', diff: 'Easy', q: 'Which joint type permits movement in two planes without rotation?', options: ['Condyloidal (ellipsoid/biaxial) joint', 'Ginglymus (hinge) joint', 'Trochoidal (pivot) joint', 'Arthrodial (plane) joint'], answer: 0, hint: 'Also called an ovoid or biaxial ball-and-socket joint.', exp: 'Page 6: A condyloidal (ellipsoid, ovoid, biaxial ball-and-socket) joint permits movement in two planes without rotation.' },
+    { id: 'l1-m4', type: 'mcq', diff: 'Easy', q: 'The shoulder (glenohumeral) and hip (acetabularfemoral) joints are examples of which joint classification?', options: ['Ginglymus (hinge)', 'Sellar (saddle)', 'Enarthrodial (ball-and-socket)', 'Condyloidal (ellipsoid)'], answer: 2, hint: 'True multiaxial ball-and-socket joints allowing movement in all planes.', exp: 'Page 6: Enarthrodial (spheroidal, multiaxial ball-and-socket) joints permit movement in all planes, e.g., shoulder and hip.' },
+    { id: 'l1-m5', type: 'mcq', diff: 'Easy', q: 'A ginglymus (hinge) joint permits a wide range of movement in how many planes?', options: ['Only one plane', 'Two planes', 'Three planes', 'All planes equally'], answer: 0, hint: 'Think of how a door hinge works.', exp: 'Page 6: A ginglymus (hinge) joint permits a wide range of movement in only one plane (e.g., elbow, ankle, knee).' },
+    { id: 'l1-m6', type: 'mcq', diff: 'Easy', q: 'Which of the following is an example of a ginglymus (hinge) joint?', options: ['Proximal radioulnar joint', 'Elbow (humeroulnar) joint', 'Shoulder (glenohumeral) joint', 'Carpal bones of the wrist'], answer: 1, hint: 'Moves primarily in flexion and extension in one plane.', exp: 'Page 6: Examples of ginglymus joints include the elbow (humeroulnar), ankle (talocrural), and knee (tibiofemoral) joints.' },
+    { id: 'l1-m7', type: 'mcq', diff: 'Easy', q: 'Which joint is famously classified as a sellar (saddle) joint?', options: ['Thumb carpometacarpal joint', 'Knee (tibiofemoral) joint', 'Hip (acetabularfemoral) joint', 'Proximal radioulnar joint'], answer: 0, hint: 'Located at the base of the thumb.', exp: 'Page 6: The sellar (saddle) joint is found in the thumb at the carpometacarpal joint (some anatomists also include the sternoclavicular joint).' },
+    { id: 'l1-m8', type: 'mcq', diff: 'Easy', q: 'A trochoidal (pivot/screw) joint allows which primary type of movement?', options: ['Gliding between flat surfaces', 'Rotational movement around a long axis', 'Biaxial motion without rotation', 'Movement in all planes like a sphere'], answer: 1, hint: 'Like the radius rotating on the ulna.', exp: 'Page 6: A trochoidal (pivot, screw) joint permits rotational movement around a long axis, such as the proximal and distal radioulnar joints.' },
+    { id: 'l1-m9', type: 'mcq', diff: 'Easy', q: 'In general, how do joint mobility and joint stability relate to each other?', options: ['More mobility means more stability', 'They are completely unrelated', 'More mobility means less stability', 'Less mobility means less stability'], answer: 2, hint: 'It is an inverse relationship.', exp: 'Page 7: Generally, the more mobile a joint is, the less stable it is, and vice versa.' },
+    { id: 'l1-m10', type: 'mcq', diff: 'Easy', q: 'In the musculoskeletal field, a ligament attaches:', options: ['Muscle to bone', 'Bone to bone across a joint', 'Cartilage to skin', 'Muscle to muscle'], answer: 1, hint: 'Tendons attach muscle to bone; ligaments attach...', exp: 'Page 9: In the musculoskeletal field, a ligament attaches from one bone to another bone, crossing a joint.' },
+    { id: 'l1-m11', type: 'mcq', diff: 'Easy', q: 'What is the major function of a muscle acting on a joint?', options: ['To limit motion statically', 'To secrete synovial fluid', 'To contract and generate force to create motion', 'To act as a flat gliding surface'], answer: 2, hint: 'Muscles are specialized soft tissues that shorten/contract.', exp: 'Page 10: A muscle is specialized to contract and generate a force on one or both bones of a joint, creating motion.' },
+    // Level 1 – Easy (2 True/False)
+    { id: 'l1-t1', type: 'tf', diff: 'Easy', q: 'True or False: The radiocarpal (wrist) joint is an example of a condyloidal (ellipsoid) joint.', answer: true, hint: 'Check Page 6 examples for condyloidal joints.', exp: 'Page 6: True! The radiocarpal joint between the radius and proximal row of carpals is a condyloidal joint.' },
+    { id: 'l1-t2', type: 'tf', diff: 'Easy', q: 'True or False: Ligaments are primarily made of collagen fibers and serve to limit motion at a joint.', answer: true, hint: 'Check Page 9 & 10 on ligament structure and function.', exp: 'Pages 9–10: True! A ligament is a fibrous structure made primarily of collagen fibers whose functional purpose is to limit motion at a joint.' },
+    // Level 1 – Easy (2 Matching)
+    { id: 'l1-ma1', type: 'match', diff: 'Easy', q: 'Match each diarthrodial joint type to its common name:', pairs: [
+      { left: 'Arthrodial', right: 'Gliding / Plane' },
+      { left: 'Enarthrodial', right: 'Ball-and-socket' },
+      { left: 'Ginglymus', right: 'Hinge' },
+      { left: 'Trochoidal', right: 'Pivot / Screw' }
+    ], hint: 'Review the 6 diarthrodial joint names on Page 6.', exp: 'Page 6: Arthrodial = gliding/plane, Enarthrodial = ball-and-socket, Ginglymus = hinge, Trochoidal = pivot/screw.' },
+    { id: 'l1-ma2', type: 'match', diff: 'Easy', q: 'Match each joint example to its correct joint classification:', pairs: [
+      { left: 'Carpal bones of wrist', right: 'Arthrodial' },
+      { left: 'Shoulder & Hip', right: 'Enarthrodial' },
+      { left: 'Thumb CMC joint', right: 'Sellar (Saddle)' },
+      { left: 'Proximal radioulnar', right: 'Trochoidal (Pivot)' }
+    ], hint: 'Use the examples from Page 6 and the upper limb diagram on Page 9.', exp: 'Page 6: Carpals = Arthrodial, Shoulder/Hip = Enarthrodial, Thumb CMC = Sellar, Radioulnar = Trochoidal.' }
+  ],
+
+  2: [
+    // Level 2 – Medium (11 MCQ)
+    { id: 'l2-m1', type: 'mcq', diff: 'Medium', q: 'Which anatomical joints are classified as condyloidal (ellipsoid) joints besides the radiocarpal joint?', options: ['1st carpometacarpal joint', '2nd, 3rd, 4th, and 5th metacarpophalangeal joints', 'Sternoclavicular joint', 'Ankle (talocrural) joint'], answer: 1, hint: 'They are the knuckles of your fingers (excluding the thumb CMC).', exp: 'Page 6: Examples of condyloidal joints include the wrist (radiocarpal) and the 2nd, 3rd, 4th, and 5th metacarpophalangeal (MCP) joints.' },
+    { id: 'l2-m2', type: 'mcq', diff: 'Medium', q: 'Some anatomists classify which joint, in addition to the thumb CMC, as a sellar (saddle) joint?', options: ['Sternoclavicular joint', 'Glenohumeral joint', 'Talocrural joint', 'Distal radioulnar joint'], answer: 0, hint: 'Where the clavicle meets the sternum.', exp: 'Page 6: Some anatomists also classify the sternoclavicular joint as a sellar (saddle) joint.' },
+    { id: 'l2-m3', type: 'mcq', diff: 'Medium', q: 'Which law states that ligaments, muscles, and other soft tissue adapt over time by lengthening under appropriate tension and shortening when loose?', options: ['Wolff’s law', 'Davis’s law', 'Newton’s third law', 'Convex-concave law'], answer: 1, hint: 'Wolff’s law is for bone; this one is for soft tissue.', exp: 'Page 7: Davis’s law for soft tissue states that soft tissues placed under appropriate tension adapt by lengthening, and when kept loose/shortened gradually shorten.' },
+    { id: 'l2-m4', type: 'mcq', diff: 'Medium', q: 'In the discussion of developmental factors on Page 7, which law applies specifically to bone adaptation?', options: ['Davis’s law', 'Wolff’s law', 'Hooke’s law', 'Pascal’s law'], answer: 1, hint: 'Named after Julius Wolff.', exp: 'Page 7: Both heredity and developmental factors (Wolff’s law for bone and Davis’s law for soft tissue) contribute to joint stability/mobility variances.' },
+    { id: 'l2-m5', type: 'mcq', diff: 'Medium', q: 'Which structures assist in joint congruency and stability alongside hyaline cartilage?', options: ['Tendon sheaths only', 'Knee menisci, glenoid labrum, and acetabular labrum', 'Synovial fluid only', 'Muscular bellies'], answer: 1, hint: 'Specialized cartilaginous structures found in the knee, shoulder, and hip.', exp: 'Page 7: Hyaline cartilage and specialized cartilaginous structures (knee menisci, glenoid labrum, acetabular labrum) assist in joint congruency and stability.' },
+    { id: 'l2-m6', type: 'mcq', diff: 'Medium', q: 'An individual who is hyperlax ("loose-jointed") has a proportionally higher ratio of which protein compared to collagen?', options: ['Keratin', 'Elastin', 'Actin', 'Myosin'], answer: 1, hint: 'Think of the word "elastic".', exp: 'Page 7: Individuals with proportionally higher elastin-to-collagen ratios are hyperlax ("loose-jointed"), whereas lower ratios are tighter.' },
+    { id: 'l2-m7', type: 'mcq', diff: 'Medium', q: 'How do ligaments and connective tissue primarily contribute to joint stability?', options: ['Dynamic stability via contraction', 'Static stability', 'Proprioception only', 'Shock absorption via fluid'], answer: 1, hint: 'They do not actively contract.', exp: 'Page 7: Ligaments and connective tissue provide static stability to joints, whereas muscles provide dynamic stability when actively contracting.' },
+    { id: 'l2-m8', type: 'mcq', diff: 'Medium', q: 'When do muscles provide dynamic stability to a joint?', options: ['Only while fully relaxed', 'Only when actively contracting', 'Only during passive stretching', 'Continuously at rest'], answer: 1, hint: 'Without active tension, they provide minimal stability.', exp: 'Page 7: Muscles provide dynamic stability to joints when actively contracting. Without active tension via contraction, muscles provide minimal static stability.' },
+    { id: 'l2-m9', type: 'mcq', diff: 'Medium', q: 'What is proprioception as defined on Page 8?', options: ['Conscious stretching of ligaments', 'Subconscious mechanism regulating posture and movements from stimuli in joints, tendons, muscles, and inner ear', 'Force generated by bone-to-bone contact', 'The depth of a joint socket'], answer: 1, hint: 'It involves sensory feedback from proprioceptors.', exp: 'Page 8: Proprioception is the subconscious mechanism by which the body regulates posture and movements by responding to stimuli from proprioceptors in joints, tendons, muscles, and the inner ear.' },
+    { id: 'l2-m10', type: 'mcq', diff: 'Medium', q: 'Which two systems must cooperate for effective motor control according to Page 8?', options: ['Digestive and muscular systems', 'Central nervous system and musculoskeletal system', 'Cardiovascular and lymphatic systems', 'Skeletal and endocrine systems'], answer: 1, hint: 'CNS + muscles/bones.', exp: 'Page 8: Sensory information must be integrated and coordinated cooperatively between the central nervous system (CNS) and the musculoskeletal system.' },
+    { id: 'l2-m11', type: 'mcq', diff: 'Medium', q: 'Synovial joint ligaments are formed as thickenings of which layer of the joint capsule?', options: ['Inner synovial membrane', 'Outer fibrous layer', 'Articular hyaline cartilage', 'Periosteum of the muscle'], answer: 1, hint: 'The tough outer covering.', exp: 'Page 10: Ligaments of a synovial joint formed as thickenings of the outer fibrous layer of the joint capsule.' },
+    // Level 2 – Medium (2 True/False)
+    { id: 'l2-t1', type: 'tf', diff: 'Medium', q: 'True or False: Sellar (saddle) joints permit ball-and-socket movement with the exception of slight rotation.', answer: true, hint: 'Read the Sellar joint description on Page 6.', exp: 'Page 6: True! The sellar joint permits ball-and-socket movement, with the exception of slight rotation.' },
+    { id: 'l2-t2', type: 'tf', diff: 'Medium', q: 'True or False: Muscle flexibility primarily provides static stability, while ligaments control total range of motion.', answer: false, hint: 'Check Pages 7–8 carefully on what muscle flexibility affects.', exp: 'Page 8: False! Muscle strength and endurance stabilize joints, whereas muscle flexibility may affect the total range of joint motion possible.' },
+    // Level 2 – Medium (2 Matching)
+    { id: 'l2-ma1', type: 'match', diff: 'Medium', q: 'Match the joint stability factor to its category (Static/Structural vs Dynamic/Functional):', pairs: [
+      { left: 'Bony architecture', right: 'Static / Structural' },
+      { left: 'Ligamentous laxity', right: 'Static / Structural' },
+      { left: 'Muscle strength & endurance', right: 'Dynamic / Functional' },
+      { left: 'Proprioception & motor control', right: 'Dynamic / Functional' }
+    ], hint: 'Recall the summary diagram on Page 8.', exp: 'Page 8: Bony architecture, cartilaginous structure, and ligamentous laxity are Static/Structural; Muscle factors and proprioception/motor control are Dynamic/Functional.' },
+    { id: 'l2-ma2', type: 'match', diff: 'Medium', q: 'Match each upper limb joint from the Page 9 diagram to its type:', pairs: [
+      { left: 'Head of humerus & scapula', right: 'Enarthrodial' },
+      { left: 'Humeroulnar (elbow)', right: 'Ginglymus' },
+      { left: 'Intercarpal bones', right: 'Arthrodial' },
+      { left: 'Metacarpophalangeal', right: 'Condyloidal' }
+    ], hint: 'Visualize the Page 9 upper limb anatomy diagram.', exp: 'Page 9: Glenohumeral = Enarthrodial, Humeroulnar = Ginglymus, Intercarpal = Arthrodial, Metacarpophalangeal = Condyloidal.' }
+  ],
+
+  3: [
+    // Level 3 – Hard (11 MCQ)
+    { id: 'l3-m1', type: 'mcq', diff: 'Hard', q: 'Why are muscle strength and endurance "not very useful" in providing joint stability on their own?', options: ['They decrease bone depth', 'Unless they can be activated precisely when needed via motor control', 'Because muscles are intra-articular', 'Because collagen blocks muscle contraction'], answer: 1, hint: 'Check the last sentence of Proprioception and Motor Control on Page 8.', exp: 'Page 8: Muscle strength and endurance are not very useful in providing joint stability unless they can be activated precisely when needed.' },
+    { id: 'l3-m2', type: 'mcq', diff: 'Hard', q: 'According to Page 10, what is the collective term often used to describe the ligaments and joint capsule together?', options: ['Synovial/cartilage complex', 'Ligamentous/joint capsule complex', 'Tendon/myofascial complex', 'Bony/articular complex'], answer: 1, hint: 'Because some ligaments never fully separated from the fibrous capsule.', exp: 'Page 10: The term ligamentous/joint capsule complex is often used to describe the ligaments and the joint capsule of a joint together.' },
+    { id: 'l3-m3', type: 'mcq', diff: 'Hard', q: 'Where are synovial joint ligaments USUALLY located relative to the joint capsule?', options: ['Intra-articular (inside joint cavity)', 'Extra-articular (outside joint capsule)', 'Subcutaneous (under skin only)', 'Embedded inside bone marrow'], answer: 1, hint: 'Occasionally they are inside, but usually outside.', exp: 'Page 10: Synovial joint ligaments are usually located outside of the joint capsule (extra-articular); occasionally one is inside the joint cavity (intra-articular).' },
+    { id: 'l3-m4', type: 'mcq', diff: 'Hard', q: 'Which of the following muscles is explicitly given on Page 10 as an example of a muscle that crosses MORE than one joint?', options: ['Popliteus', 'Biceps brachii', 'Gluteus maximus', 'Deltoid'], answer: 1, hint: 'It crosses both the shoulder and elbow joints.', exp: 'Page 10: Some muscles cross more than one joint—for example, the biceps brachii crosses the shoulder and elbow joint.' },
+    { id: 'l3-m5', type: 'mcq', diff: 'Hard', q: 'Which two intra-articular muscle tendons are explicitly cited on Page 10 as running within a joint cavity?', options: ['Long head of biceps brachii & proximal tendon of popliteus', 'Short head of biceps & distal Achilles tendon', 'Patellar tendon & triceps tendon', 'Rotator cuff & hamstring tendon'], answer: 0, hint: 'One is in the glenohumeral joint, the other in the knee joint.', exp: 'Page 10: The long head of the biceps brachii runs through the shoulder joint, and the proximal tendon of the popliteus is located within the knee joint.' },
+    { id: 'l3-m6', type: 'mcq', diff: 'Hard', q: 'In the Page 8 stability-mobility diagram, what happens as diarthrodial joint stability INCREASES?', options: ['Joint mobility increases', 'Joint mobility decreases', 'Elastin-to-collagen ratio rises', 'Proprioception shuts down'], answer: 1, hint: 'Look at the left downward arrow in the Page 8 diagram.', exp: 'Page 8: The diagram explicitly states: "Increased joint stability leads to decreased joint mobility" and vice versa.' },
+    { id: 'l3-m7', type: 'mcq', diff: 'Hard', q: 'Which pair of anatomical features distinguishes the Page 6 descriptions of Condyloidal vs. Enarthrodial joints?', options: ['Gliding vs pivoting', 'Two planes without rotation vs all planes', 'One plane vs two planes', 'Reciprocal reception vs flat surfaces'], answer: 1, hint: 'Compare the planes of motion allowed.', exp: 'Page 6: Condyloidal joints permit movement in two planes without rotation, whereas Enarthrodial joints permit movement in all planes.' },
+    { id: 'l3-m8', type: 'mcq', diff: 'Hard', q: 'If a patient maintains a ligament or muscle in a loose or shortened state over an extended period, what does Davis’s law predict?', options: ['It will rapidly lengthen', 'It will gradually shorten', 'It will turn into hyaline cartilage', 'Its elastin will convert to bone'], answer: 1, hint: 'Adaptation follows the demand placed on the soft tissue.', exp: 'Page 7: Davis’s law states that soft tissue maintained in a loose or shortened state over a period of time will gradually shorten.' },
+    { id: 'l3-m9', type: 'mcq', diff: 'Hard', q: 'Which factor in Page 7 accounts for why bilateral comparisons within one individual are usually similar, yet depth and shallowness vary BETWEEN individuals?', options: ['Bones (bony architecture)', 'Motor control', 'Synovial fluid viscosity', 'Tendon sheaths'], answer: 0, hint: 'The anatomical configuration at the joint surfaces.', exp: 'Page 7: Bones are usually very similar bilaterally within an individual, but actual anatomical configuration (depth/shallowness) varies significantly between individuals.' },
+    { id: 'l3-m10', type: 'mcq', diff: 'Hard', q: 'In addition to allowing motion, what other major purpose introduced at the bottom of Page 10 may a joint serve?', options: ['Blood cell production', 'Shock absorption for the body', 'Hormone secretion', 'Nerve impulse generation'], answer: 1, hint: 'Read the final heading on Page 10.', exp: 'Page 10: Under "Joints and Shock Absorption", a joint may also serve the purpose of shock absorption for the body.' },
+    { id: 'l3-m11', type: 'mcq', diff: 'Hard', q: 'Why does the broader definition of a ligament on Page 9 include the qualifier "(except a muscle to a bone)"?', options: ['Because muscle-to-bone attachment is a tendon, not a ligament', 'Because muscles do not attach to bones', 'Because ligaments never attach near joints', 'Because ligaments are always intra-articular'], answer: 0, hint: 'Muscles attach via tendons.', exp: 'Pages 9–10: Ligaments attach bone to bone (or any two structures except muscle to bone), whereas muscles attach via tendons to bones.' },
+    // Level 3 – Hard (2 True/False)
+    { id: 'l3-t1', type: 'tf', diff: 'Hard', q: 'True or False: Muscles are nearly always intra-articular, with only rare extra-articular examples.', answer: false, hint: 'Check Page 10 under Muscles.', exp: 'Page 10: False! Muscles are nearly always EXTRA-articular; only a couple of tendons (long head of biceps brachii, proximal tendon of popliteus) are intra-articular.' },
+    { id: 'l3-t2', type: 'tf', diff: 'Hard', q: 'True or False: A person with a proportionally lower elastin-to-collagen ratio in joint structures tends to be tighter (less hyperlax).', answer: true, hint: 'Check Page 7 under Ligaments and connective tissue.', exp: 'Page 7: True! Higher elastin-to-collagen = hyperlax ("loose-jointed"); lower ratio = tighter.' },
+    // Level 3 – Hard (2 Matching)
+    { id: 'l3-ma1', type: 'match', diff: 'Hard', q: 'Match the anatomical structure/term to its exact definition from Pages 7–10:', pairs: [
+      { left: 'Davis’s Law', right: 'Soft tissue adaptation to tension' },
+      { left: 'Wolff’s Law', right: 'Bone adaptation factor' },
+      { left: 'Extra-articular ligament', right: 'Located outside joint capsule' },
+      { left: 'Intra-articular tendon', right: 'Located inside joint cavity' }
+    ], hint: 'Review Pages 7 and 10 carefully.', exp: 'Pages 7 & 10: Davis = soft tissue, Wolff = bone, Extra-articular = outside capsule, Intra-articular = inside joint cavity.' },
+    { id: 'l3-ma2', type: 'match', diff: 'Hard', q: 'Match the knee/shoulder/upper limb structures to their exact role or location:', pairs: [
+      { left: 'Long head of biceps brachii', right: 'Runs through shoulder joint' },
+      { left: 'Proximal tendon of popliteus', right: 'Located within knee joint' },
+      { left: 'Glenoid & acetabular labrum', right: 'Specialized cartilage stability' },
+      { left: 'Proprioceptors', right: 'Joints, tendons, muscles, inner ear' }
+    ], hint: 'Recall Pages 7, 8, and 10.', exp: 'Pages 7, 8 & 10: Biceps long head = shoulder cavity, Popliteus = knee cavity, Labra = cartilage congruency/stability, Proprioceptors = joints/tendons/muscles/inner ear.' }
+  ]
+};
+
+/* ============================================================================
+   LEVEL DEFINITIONS & MAZE MAPS
+   0 = Floor corridor, 1 = Wall, 2 = Start, 3 = Checkpoint (5 per level), 4 = Exit Door
+   ============================================================================ */
+const LEVELS = [
+  {
+    id: 1,
+    name: 'Biomechanics Bay',
+    diff: 'EASY',
+    accent: '#22D3EE',
+    wallColor: '#1E293B',
+    floorColor: '#0F172A',
+    grid: [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,2,0,0,3,0,1,0,0,0,3,0,1],
+      [1,0,1,1,1,0,1,0,1,1,1,0,1],
+      [1,0,0,3,0,0,0,0,0,0,1,0,1],
+      [1,1,1,0,1,1,1,1,1,0,0,0,1],
+      [1,3,0,0,0,0,3,0,1,1,1,0,1],
+      [1,0,1,1,1,1,1,0,0,0,0,4,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ]
+  },
+  {
+    id: 2,
+    name: 'Stability Vault',
+    diff: 'MEDIUM',
+    accent: '#F59E0B',
+    wallColor: '#272038',
+    floorColor: '#120F1F',
+    grid: [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,2,0,0,1,3,0,0,0,1,3,0,1],
+      [1,1,1,0,1,0,1,1,0,1,0,0,1],
+      [1,3,0,0,0,0,1,0,0,0,0,1,1],
+      [1,0,1,1,1,0,1,0,1,1,0,0,1],
+      [1,0,0,3,0,0,0,0,1,3,1,0,1],
+      [1,1,1,0,1,1,1,0,0,0,0,4,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ]
+  },
+  {
+    id: 3,
+    name: 'Kinematics Core',
+    diff: 'HARD',
+    accent: '#10B981',
+    wallColor: '#0F2A2E',
+    floorColor: '#08181A',
+    grid: [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,2,0,1,0,0,3,0,1,0,0,3,1],
+      [1,0,0,1,0,1,1,0,1,0,1,0,1],
+      [1,0,3,0,0,0,1,0,0,0,1,0,1],
+      [1,1,1,1,1,0,1,1,1,0,0,0,1],
+      [1,3,0,0,0,0,0,3,1,1,1,0,1],
+      [1,0,1,1,1,1,1,0,0,0,0,4,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ]
+  }
+];
+
+/* ============================================================================
+   SOUND MANAGER (Tone.js procedural sci-fi audio)
+   ============================================================================ */
+const sound = {
+  enabled: true,
+  synth: null,
+  init() {
+    if (!this.synth && window.Tone) {
+      try { this.synth = new Tone.PolySynth(Tone.Synth).toDestination(); } catch (e) {}
+    }
+  },
+  play(type) {
+    if (!this.enabled || !window.Tone) return;
+    try {
+      this.init();
+      if (Tone.context.state !== 'running') Tone.start();
+      const now = Tone.now();
+      if (type === 'step') this.synth.triggerAttackRelease('C3', '32n', now, 0.08);
+      if (type === 'correct') {
+        this.synth.triggerAttackRelease('C5', '16n', now, 0.25);
+        this.synth.triggerAttackRelease('E5', '16n', now + 0.08, 0.25);
+        this.synth.triggerAttackRelease('G5', '8n', now + 0.16, 0.3);
+      }
+      if (type === 'wrong') {
+        this.synth.triggerAttackRelease('A2', '8n', now, 0.3);
+        this.synth.triggerAttackRelease('G#2', '8n', now + 0.12, 0.3);
+      }
+      if (type === 'powerup') {
+        this.synth.triggerAttackRelease('F5', '16n', now, 0.25);
+        this.synth.triggerAttackRelease('A5', '16n', now + 0.07, 0.25);
+        this.synth.triggerAttackRelease('C6', '8n', now + 0.14, 0.3);
+      }
+      if (type === 'unlock') {
+        ['C4','E4','G4','C5'].forEach((n, i) => this.synth.triggerAttackRelease(n, '8n', now + i * 0.09, 0.3));
+      }
+    } catch (e) {}
+  }
+};
+
+/* ============================================================================
+   MOTION BOT – 3D-STYLED CANVAS RENDERER
+   White/silver metallic armor, glowing cyan eyes, pulsing chest Energy Core,
+   articulated arms/legs, thruster backpack, and expressive animations.
+   ============================================================================ */
+function drawMotionBot(ctx, x, y, size, state = 'idle', time = 0, facing = 1, coreColor = '#22D3EE') {
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Expressive animation offsets
+  let bob = Math.sin(time * 3.5) * size * 0.04;
+  let tilt = 0;
+  let legSwing = 0;
+  let armSwing = 0;
+  let shakeX = 0;
+  let eyeMode = 'normal'; // normal, happy, confused, wrong, blink
+
+  if (Math.sin(time * 1.1) > 0.96 && state === 'idle') eyeMode = 'blink';
+
+  if (state === 'walk') {
+    bob = Math.abs(Math.sin(time * 10)) * -size * 0.07;
+    legSwing = Math.sin(time * 10) * 0.55;
+    armSwing = -Math.sin(time * 10) * 0.55;
+    tilt = facing * 0.08;
+  } else if (state === 'celebrate' || state === 'victory') {
+    bob = Math.abs(Math.sin(time * 8)) * -size * 0.22;
+    armSwing = -1.2 + Math.sin(time * 12) * 0.4;
+    legSwing = Math.sin(time * 12) * 0.25;
+    eyeMode = 'happy';
+  } else if (state === 'wrong') {
+    shakeX = Math.sin(time * 40) * size * 0.08;
+    eyeMode = 'wrong';
+    coreColor = '#F59E0B';
+  } else if (state === 'timeout') {
+    tilt = Math.sin(time * 4) * 0.18;
+    eyeMode = 'confused';
+    coreColor = '#F43F5E';
+  } else if (state === 'powerup') {
+    bob = -size * 0.08 + Math.sin(time * 8) * size * 0.05;
+    eyeMode = 'happy';
+    coreColor = '#A855F7';
+  } else if (state === 'unlock') {
+    armSwing = -1.0;
+    eyeMode = 'happy';
+    coreColor = '#10B981';
+  }
+
+  ctx.translate(shakeX, 0);
+
+  // Soft Ground Shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+  ctx.beginPath();
+  ctx.ellipse(0, size * 0.42, size * 0.28, size * 0.08, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Power-up Aura
+  if (state === 'powerup' || state === 'victory') {
+    const aura = ctx.createRadialGradient(0, 0, size * 0.1, 0, 0, size * 0.65);
+    aura.addColorStop(0, coreColor + '55');
+    aura.addColorStop(1, 'transparent');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 0.65, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.translate(0, bob);
+  ctx.rotate(tilt);
+
+  // Flip horizontally slightly based on facing for character feel
+  const dir = facing >= 0 ? 1 : -1;
+
+  // --- Energy Backpack & Thruster Vents ---
+  ctx.save();
+  ctx.fillStyle = '#334155';
+  ctx.strokeStyle = '#94A3B8';
+  ctx.lineWidth = Math.max(1, size * 0.02);
+  roundRect(ctx, -dir * size * 0.28 - (dir < 0 ? size * 0.12 : 0), -size * 0.1, size * 0.14, size * 0.28, size * 0.04);
+  ctx.fill(); ctx.stroke();
+  // Thruster glow
+  const thrust = 0.7 + Math.sin(time * 20) * 0.3;
+  ctx.fillStyle = coreColor;
+  ctx.globalAlpha = 0.85 * thrust;
+  ctx.beginPath();
+  ctx.ellipse(-dir * size * 0.22, size * 0.21, size * 0.045, size * 0.07 * thrust, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // --- Articulated Robotic Legs ---
+  [-1, 1].forEach((side) => {
+    ctx.save();
+    ctx.translate(side * size * 0.11, size * 0.16);
+    ctx.rotate(side * legSwing);
+    const legGrad = ctx.createLinearGradient(-size * 0.05, 0, size * 0.05, 0);
+    legGrad.addColorStop(0, '#94A3B8');
+    legGrad.addColorStop(0.5, '#F1F5F9');
+    legGrad.addColorStop(1, '#64748B');
+    ctx.fillStyle = legGrad;
+    roundRect(ctx, -size * 0.055, 0, size * 0.11, size * 0.2, size * 0.04);
+    ctx.fill();
+    // Foot boot
+    ctx.fillStyle = '#1E293B';
+    roundRect(ctx, -size * 0.065, size * 0.16, size * 0.13, size * 0.07, size * 0.03);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  // --- Back Arm ---
+  drawBotArm(ctx, -size * 0.23, -size * 0.06, size, -armSwing, coreColor);
+
+  // --- Metallic Rounded Torso ---
+  const bodyGrad = ctx.createLinearGradient(-size * 0.22, -size * 0.14, size * 0.22, size * 0.2);
+  bodyGrad.addColorStop(0, '#FFFFFF');
+  bodyGrad.addColorStop(0.45, '#E2E8F0');
+  bodyGrad.addColorStop(1, '#64748B');
+  ctx.fillStyle = bodyGrad;
+  ctx.strokeStyle = '#94A3B8';
+  ctx.lineWidth = Math.max(1.2, size * 0.02);
+  roundRect(ctx, -size * 0.21, -size * 0.12, size * 0.42, size * 0.31, size * 0.12);
+  ctx.fill();
+  ctx.stroke();
+
+  // Illuminated Energy Core on Chest
+  const pulse = 0.85 + Math.sin(time * 5) * 0.15;
+  ctx.save();
+  ctx.shadowColor = coreColor;
+  ctx.shadowBlur = size * 0.18 * pulse;
+  ctx.fillStyle = '#0B1120';
+  ctx.beginPath();
+  ctx.arc(0, size * 0.03, size * 0.09, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = coreColor;
+  ctx.beginPath();
+  ctx.arc(0, size * 0.03, size * 0.06 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.arc(-size * 0.015, size * 0.015, size * 0.02, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // --- Front Arm ---
+  drawBotArm(ctx, size * 0.23, -size * 0.06, size, armSwing, coreColor);
+
+  // --- Futuristic Rounded Head ---
+  const headGrad = ctx.createRadialGradient(-size * 0.07, -size * 0.34, size * 0.04, 0, -size * 0.26, size * 0.26);
+  headGrad.addColorStop(0, '#FFFFFF');
+  headGrad.addColorStop(0.55, '#E2E8F0');
+  headGrad.addColorStop(1, '#64748B');
+  ctx.fillStyle = headGrad;
+  roundRect(ctx, -size * 0.23, -size * 0.42, size * 0.46, size * 0.32, size * 0.15);
+  ctx.fill();
+  ctx.strokeStyle = '#94A3B8';
+  ctx.stroke();
+
+  // Antenna
+  ctx.strokeStyle = '#CBD5E1';
+  ctx.lineWidth = Math.max(1.5, size * 0.025);
+  ctx.beginPath();
+  ctx.moveTo(0, -size * 0.42);
+  ctx.lineTo(0, -size * 0.51);
+  ctx.stroke();
+  ctx.fillStyle = coreColor;
+  ctx.shadowColor = coreColor;
+  ctx.shadowBlur = size * 0.12;
+  ctx.beginPath();
+  ctx.arc(0, -size * 0.52, size * 0.038, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Glossy Dark Visor Screen
+  ctx.fillStyle = '#070D19';
+  roundRect(ctx, -size * 0.17, -size * 0.36, size * 0.34, size * 0.19, size * 0.08);
+  ctx.fill();
+
+  // Specular highlight on visor
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  roundRect(ctx, -size * 0.14, -size * 0.34, size * 0.18, size * 0.05, size * 0.02);
+  ctx.fill();
+
+  // Expressive Cyan-Blue Eyes
+  ctx.save();
+  ctx.strokeStyle = state === 'wrong' ? '#F59E0B' : (state === 'timeout' ? '#F43F5E' : '#22D3EE');
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.shadowColor = ctx.strokeStyle;
+  ctx.shadowBlur = size * 0.12;
+  ctx.lineWidth = Math.max(2, size * 0.035);
+  ctx.lineCap = 'round';
+
+  const eyeOffsetX = size * 0.075;
+  const eyeY = -size * 0.265;
+
+  if (eyeMode === 'normal') {
+    [-1, 1].forEach(s => {
+      ctx.beginPath();
+      ctx.ellipse(s * eyeOffsetX, eyeY, size * 0.038, size * 0.05, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (eyeMode === 'blink') {
+    [-1, 1].forEach(s => {
+      ctx.beginPath();
+      ctx.moveTo(s * eyeOffsetX - size * 0.04, eyeY);
+      ctx.lineTo(s * eyeOffsetX + size * 0.04, eyeY);
+      ctx.stroke();
+    });
+  } else if (eyeMode === 'happy') {
+    [-1, 1].forEach(s => {
+      ctx.beginPath();
+      ctx.arc(s * eyeOffsetX, eyeY + size * 0.02, size * 0.045, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    });
+  } else if (eyeMode === 'wrong') {
+    [-1, 1].forEach(s => {
+      const ex = s * eyeOffsetX;
+      const d = size * 0.032;
+      ctx.beginPath();
+      ctx.moveTo(ex - d, eyeY - d); ctx.lineTo(ex + d, eyeY + d);
+      ctx.moveTo(ex + d, eyeY - d); ctx.lineTo(ex - d, eyeY + d);
+      ctx.stroke();
+    });
+  } else if (eyeMode === 'confused') {
+    ctx.font = `bold ${Math.round(size * 0.16)}px Orbitron, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('?', -eyeOffsetX, eyeY + size * 0.05);
+    ctx.fillText('?', eyeOffsetX, eyeY + size * 0.05);
+  }
+  ctx.restore();
+
+  // Celebration Sparkles / Unlock Beam
+  if (state === 'celebrate' || state === 'victory') {
+    for (let i = 0; i < 4; i++) {
+      const a = time * 3 + (i * Math.PI) / 2;
+      const sx = Math.cos(a) * size * 0.48;
+      const sy = Math.sin(a) * size * 0.35 - size * 0.15;
+      ctx.fillStyle = i % 2 === 0 ? '#22D3EE' : '#10B981';
+      ctx.beginPath();
+      ctx.arc(sx, sy, size * 0.035, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (state === 'unlock') {
+    ctx.save();
+    ctx.strokeStyle = '#10B981';
+    ctx.lineWidth = 4;
+    ctx.shadowColor = '#10B981';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(size * 0.25, -size * 0.06);
+    ctx.lineTo(size * 0.9, -size * 0.06);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+function drawBotArm(ctx, ax, ay, size, angle, coreColor) {
+  ctx.save();
+  ctx.translate(ax, ay);
+  ctx.rotate(angle);
+  const armGrad = ctx.createLinearGradient(-size * 0.04, 0, size * 0.04, 0);
+  armGrad.addColorStop(0, '#CBD5E1');
+  armGrad.addColorStop(1, '#64748B');
+  ctx.fillStyle = armGrad;
+  roundRect(ctx, -size * 0.045, 0, size * 0.09, size * 0.18, size * 0.04);
+  ctx.fill();
+  // Glowing joint cuff
+  ctx.fillStyle = coreColor;
+  ctx.beginPath();
+  ctx.arc(0, size * 0.18, size * 0.045, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/* ============================================================================
+   MAIN APPLICATION STATE & ENGINE
+   ============================================================================ */
+const app = {
+  // Data
+  banks: JSON.parse(localStorage.getItem('ml_banks_v3') || 'null') || JSON.parse(JSON.stringify(DEFAULT_QUESTION_BANKS)),
+  settings: JSON.parse(localStorage.getItem('ml_settings_v3') || 'null') || {
+    timers: { mcq: 20, tf: 15, match: 25 },
+    powerups: { fifty: true, freeze: true, shield: true, hint: true, double: true }
+  },
+  leaderboard: JSON.parse(localStorage.getItem('ml_lb_v3') || '[]'),
+
+  // Session
+  mode: 'solo', // 'solo' | 'team'
+  roomCode: null,
+  players: [],
+  activePlayerIdx: 0,
+  bc: null,
+
+  // Gameplay
+  levelIdx: 0,
+  grid: [],
+  bot: { gx: 1, gy: 1, px: 1, py: 1, facing: 1, state: 'idle', stateTimer: 0 },
+  checkpoints: [],
+  levelQuestions: [],
+  doorOpen: false,
+  paused: false,
+  inGame: false,
+  score: 0,
+  streak: 0,
+  correctCount: 0,
+  answeredCount: 0,
+  elapsedSec: 0,
+  elapsedTimer: null,
+
+  // Power-ups inventory
+  puCounts: { fifty: 2, freeze: 2, shield: 2, hint: 2, double: 1 },
+  activeShield: false,
+  activeDouble: false,
+
+  // Active Question
+  currentQ: null,
+  currentCp: null,
+  qTimeLeft: 20,
+  qTimeMax: 20,
+  qInterval: null,
+  matchSelectedLeft: null,
+  matchConnections: {},
+  matchRightShuffled: [],
+  matchPalette: ['#3b82f6', '#a855f7', '#f97316', '#06b6d4'], // Blue, Purple, Orange, Cyan
+
+  // Init
+  init() {
+    this.setupBroadcastChannel();
+    this.checkUrlRoomParam();
+    this.setupCanvasEvents();
+    this.startAnimationLoops();
+    this.renderLeaderboard();
+  },
+
+  setupBroadcastChannel() {
+    if ('BroadcastChannel' in window) {
+      this.bc = new BroadcastChannel('motion_lab_escape_channel');
+      this.bc.onmessage = (e) => {
+        const msg = e.data;
+        if (!msg || msg.roomCode !== this.roomCode) return;
+        if (msg.type === 'JOIN' && !this.players.find(p => p.name === msg.name)) {
+          if (this.players.length < 5) {
+            this.players.push({ name: msg.name, score: 0 });
+            this.renderTeamRoster();
+            this.broadcastState();
+          }
+        } else if (msg.type === 'STATE' && msg.players) {
+          this.players = msg.players;
+          this.renderTeamRoster();
+        } else if (msg.type === 'START_TEAM') {
+          this.beginMission();
+        }
+      };
+    }
+  },
+
+  checkUrlRoomParam() {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('room');
+    if (code) {
+      document.getElementById('joinCodeInput').value = code.toUpperCase();
+      this.openTeamLobby();
+      this.showToast(`Ready to join Room ${code.toUpperCase()}!`);
+    }
+  },
+
+  broadcastState() {
+    if (this.bc && this.roomCode) {
+      this.bc.postMessage({ type: 'STATE', roomCode: this.roomCode, players: this.players });
+    }
+  },
+
+  // --- Navigation ---
+  showView(id) {
+    ['view-home', 'view-team', 'view-game', 'view-victory'].forEach(v => {
+      document.getElementById(v).classList.toggle('hidden', v !== id);
+    });
+  },
+  goHome() {
+    this.inGame = false;
+    clearInterval(this.elapsedTimer);
+    clearInterval(this.qInterval);
+    this.showView('view-home');
+  },
+  openModal(id) { document.getElementById(id).classList.remove('hidden'); },
+  closeModal(id) { document.getElementById(id).classList.add('hidden'); },
+  showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.remove('opacity-0', 'pointer-events-none');
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => t.classList.add('opacity-0', 'pointer-events-none'), 2600);
+  },
+  toggleSound() {
+    sound.enabled = !sound.enabled;
+    document.getElementById('soundBtn').textContent = sound.enabled ? '🔊' : '🔇';
+  },
+
+  // --- Solo & Team Setup ---
+  getPlayerName() {
+    return (document.getElementById('playerNameInput').value || '').trim() || 'Explorer';
+  },
+  startSolo() {
+    this.mode = 'solo';
+    this.roomCode = 'SOLO';
+    this.players = [{ name: this.getPlayerName(), score: 0 }];
+    this.activePlayerIdx = 0;
+    this.beginMission();
+  },
+  openTeamLobby() {
+    this.showView('view-team');
+  },
+  createTeamRoom() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    this.mode = 'team';
+    this.roomCode = code;
+    this.players = [{ name: this.getPlayerName(), score: 0 }];
+    this.activePlayerIdx = 0;
+    this.showActiveTeamUI();
+    this.showToast(`Room ${code} created! Share the code or QR.`);
+  },
+  joinTeamRoom() {
+    const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+    if (code.length < 4) return this.showToast('Please enter a valid room code.');
+    this.mode = 'team';
+    this.roomCode = code;
+    const myName = this.getPlayerName();
+    if (!this.players.find(p => p.name === myName)) {
+      this.players = [{ name: myName, score: 0 }];
+    }
+    this.showActiveTeamUI();
+    if (this.bc) this.bc.postMessage({ type: 'JOIN', roomCode: code, name: myName });
+    this.showToast(`Joined Room ${code}!`);
+  },
+  addLocalTeammate() {
+    const inp = document.getElementById('localTeammateInput');
+    const name = inp.value.trim();
+    if (!name) return;
+    if (this.players.length >= 5) return this.showToast('Maximum 5 players per team.');
+    this.players.push({ name, score: 0 });
+    inp.value = '';
+    this.renderTeamRoster();
+    this.broadcastState();
+  },
+  showActiveTeamUI() {
+    document.getElementById('teamNoRoomState').classList.add('hidden');
+    document.getElementById('teamActiveState').classList.remove('hidden');
+    document.getElementById('teamAddLocalBox').classList.remove('hidden');
+    document.getElementById('displayRoomCode').textContent = this.roomCode;
+    this.renderTeamRoster();
+
+    // Generate real scannable QR code
+    const qrBox = document.getElementById('qrCodeContainer');
+    qrBox.innerHTML = '';
+    const url = `${window.location.origin}${window.location.pathname}?room=${this.roomCode}`;
+    if (window.QRCode) {
+      new QRCode(qrBox, { text: url, width: 136, height: 136, colorDark: '#0B1120', colorLight: '#FFFFFF' });
+    } else {
+      qrBox.innerHTML = `<div class="p-4 text-xs text-slate-900 font-bold">Room: ${this.roomCode}</div>`;
+    }
+  },
+  renderTeamRoster() {
+    document.getElementById('teamCountLabel').textContent = `${this.players.length}/5 Players`;
+    const list = document.getElementById('teamRosterList');
+    list.innerHTML = this.players.map((p, i) => `
+      <li class="flex items-center justify-between px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800">
+        <span class="font-semibold text-white">${i === 0 ? '👑 ' : '🤖 '}${p.name}</span>
+        <span class="text-emerald-400 text-[10px] font-bold">READY</span>
+      </li>
+    `).join('');
+  },
+  copyRoomLink() {
+    const url = `${window.location.origin}${window.location.pathname}?room=${this.roomCode}`;
+    const el = document.createElement('textarea');
+    el.value = url;
+    document.body.appendChild(el);
+    el.select();
+    try { document.execCommand('copy'); this.showToast('Room link copied!'); } catch (e) {}
+    document.body.removeChild(el);
+  },
+  startTeamGame() {
+    if (this.players.length < 2) {
+      this.showToast('Add at least 1 more teammate (2–5 players) or use Solo Mode!');
+      return;
+    }
+    if (this.bc) this.bc.postMessage({ type: 'START_TEAM', roomCode: this.roomCode });
+    this.beginMission();
+  },
+
+  // --- Gameplay Engine ---
+  beginMission() {
+    this.levelIdx = 0;
+    this.score = 0;
+    this.streak = 0;
+    this.correctCount = 0;
+    this.answeredCount = 0;
+    this.elapsedSec = 0;
+    this.paused = false;
+    this.inGame = true;
+    this.puCounts = {
+      fifty: this.settings.powerups.fifty ? 2 : 0,
+      freeze: this.settings.powerups.freeze ? 2 : 0,
+      shield: this.settings.powerups.shield ? 2 : 0,
+      hint: this.settings.powerups.hint ? 2 : 0,
+      double: this.settings.powerups.double ? 1 : 0
+    };
+    this.updatePowerUpUI();
+
+    clearInterval(this.elapsedTimer);
+    this.elapsedTimer = setInterval(() => {
+      if (!this.paused && this.inGame) {
+        this.elapsedSec++;
+        document.getElementById('hudTimer').textContent = this.formatTime(this.elapsedSec);
+      }
+    }, 1000);
+
+    this.loadLevel(0);
+    this.showView('view-game');
+  },
+
+  loadLevel(idx) {
+    this.levelIdx = idx;
+    const lvl = LEVELS[idx];
+    this.grid = lvl.grid.map(row => [...row]);
+    this.checkpoints = [];
+    this.doorOpen = false;
+
+    // Pick EXACTLY 5 random non-repeating questions from this level's 15-question bank
+    const bank = [...(this.banks[lvl.id] || DEFAULT_QUESTION_BANKS[lvl.id])];
+    for (let i = bank.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [bank[i], bank[j]] = [bank[j], bank[i]];
+    }
+    this.levelQuestions = bank.slice(0, 5);
+
+    let cpIdx = 0;
+    for (let y = 0; y < this.grid.length; y++) {
+      for (let x = 0; x < this.grid[y].length; x++) {
+        if (this.grid[y][x] === 2) {
+          this.bot.gx = x; this.bot.gy = y;
+          this.bot.px = x; this.bot.py = y;
+          this.bot.state = 'idle';
+        } else if (this.grid[y][x] === 3 && cpIdx < 5) {
+          this.checkpoints.push({ x, y, solved: false, q: this.levelQuestions[cpIdx] });
+          cpIdx++;
+        }
+      }
+    }
+    this.updateHUD();
+  },
+
+  updateHUD() {
+    const lvl = LEVELS[this.levelIdx];
+    const solved = this.checkpoints.filter(c => c.solved).length;
+    document.getElementById('hudLevelBadge').textContent = `LVL ${lvl.id}`;
+    document.getElementById('hudLevelName').textContent = lvl.name;
+    document.getElementById('hudActivePlayer').textContent = this.mode === 'team' ? `Turn: ${this.players[this.activePlayerIdx].name}` : this.players[0].name;
+    document.getElementById('hudCheckpoints').textContent = `${solved}/${this.checkpoints.length}`;
+    document.getElementById('hudScore').textContent = this.score;
+    document.getElementById('hudStreak').textContent = `🔥 ${this.streak}`;
+    document.getElementById('hudObjective').textContent = this.doorOpen
+      ? 'EXIT UNLOCKED! Guide Motion Bot to the glowing Exit Door!'
+      : `Unlock all checkpoints (${solved}/5) to open the Exit Door!`;
+  },
+
+  updatePowerUpUI() {
+    ['fifty', 'freeze', 'shield', 'hint', 'double'].forEach(k => {
+      const cnt = this.puCounts[k];
+      const hudCnt = document.getElementById(`pu-${k}-cnt`);
+      const hudBtn = document.getElementById(`pu-${k}`);
+      if (hudCnt) hudCnt.textContent = cnt;
+      if (hudBtn) hudBtn.disabled = cnt <= 0;
+
+      const qCnt = document.getElementById(`q-pu-${k}-cnt`);
+      const qBtn = document.getElementById(`q-pu-${k}`);
+      if (qCnt) qCnt.textContent = cnt > 0 ? cnt : 'USED';
+      if (qBtn) qBtn.disabled = cnt <= 0;
+    });
+  },
+
+  moveBy(dx, dy) {
+    if (!this.inGame || this.paused || this.currentQ) return;
+    const nx = this.bot.gx + dx;
+    const ny = this.bot.gy + dy;
+    if (ny < 0 || ny >= this.grid.length || nx < 0 || nx >= this.grid[0].length) return;
+    const cell = this.grid[ny][nx];
+    if (cell === 1) return; // Wall
+
+    if (dx !== 0) this.bot.facing = dx;
+    this.bot.gx = nx;
+    this.bot.gy = ny;
+    this.bot.state = 'walk';
+    this.bot.stateTimer = 0.32;
+    sound.play('step');
+
+    // Check Checkpoint
+    const cp = this.checkpoints.find(c => c.x === nx && c.y === ny && !c.solved);
+    if (cp) {
+      setTimeout(() => this.triggerQuestion(cp), 220);
+      return;
+    }
+
+    // Check Exit Door
+    if (cell === 4) {
+      if (this.doorOpen) {
+        this.bot.state = 'unlock';
+        sound.play('unlock');
+        setTimeout(() => this.completeLevel(), 500);
+      } else {
+        this.showToast('Complete all 5 checkpoints first to unlock the Exit Door!');
+      }
+    }
+  },
+
+  setupCanvasEvents() {
+    // Keyboard controls
+    window.addEventListener('keydown', (e) => {
+      if (!this.inGame || this.paused || this.currentQ) return;
+      if (['ArrowUp','w','W'].includes(e.key)) { e.preventDefault(); this.moveBy(0, -1); }
+      if (['ArrowDown','s','S'].includes(e.key)) { e.preventDefault(); this.moveBy(0, 1); }
+      if (['ArrowLeft','a','A'].includes(e.key)) { e.preventDefault(); this.moveBy(-1, 0); }
+      if (['ArrowRight','d','D'].includes(e.key)) { e.preventDefault(); this.moveBy(1, 0); }
+    });
+
+    // Click-to-move on maze canvas
+    const canvas = document.getElementById('gameCanvas');
+    canvas.addEventListener('click', (e) => {
+      if (!this.inGame || this.paused || this.currentQ) return;
+      const rect = canvas.getBoundingClientRect();
+      const cx = (e.clientX - rect.left);
+      const cy = (e.clientY - rect.top);
+      const tileW = rect.width / this.grid[0].length;
+      const tileH = rect.height / this.grid.length;
+      const tx = Math.floor(cx / tileW);
+      const ty = Math.floor(cy / tileH);
+      const dx = Math.sign(tx - this.bot.gx);
+      const dy = Math.sign(ty - this.bot.gy);
+      if (Math.abs(tx - this.bot.gx) >= Math.abs(ty - this.bot.gy) && dx !== 0) {
+        this.moveBy(dx, 0);
+      } else if (dy !== 0) {
+        this.moveBy(0, dy);
+      }
+    });
+  },
+
+  // --- Questions ---
+  triggerQuestion(cp) {
+    this.currentCp = cp;
+    this.currentQ = cp.q;
+    this.activeShield = false;
+    this.activeDouble = false;
+    this.matchSelectedLeft = null;
+    this.matchConnections = {};
+    this.matchRightShuffled = [];
+
+    const q = this.currentQ;
+    const tType = q.type === 'tf' ? 'tf' : q.type === 'match' ? 'match' : 'mcq';
+    this.qTimeMax = Number(this.settings.timers[tType]) || (tType === 'tf' ? 15 : tType === 'match' ? 25 : 20);
+    this.qTimeLeft = this.qTimeMax;
+
+    document.getElementById('qTypeBadge').textContent = q.type === 'tf' ? 'TRUE / FALSE' : q.type === 'match' ? 'MATCHING' : 'MULTIPLE CHOICE';
+    document.getElementById('qDiffBadge').textContent = q.diff;
+    document.getElementById('qText').textContent = q.q;
+    document.getElementById('qHintBox').classList.add('hidden');
+    document.getElementById('qFeedbackBox').classList.add('hidden');
+    document.getElementById('qActiveBuffs').textContent = '';
+    this.updatePowerUpUI();
+
+    const area = document.getElementById('qOptionsArea');
+    area.innerHTML = '';
+
+    if (q.type === 'mcq') {
+      q.options.forEach((opt, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'q-opt w-full text-left px-4 py-3 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 hover:border-cyan-400 text-white text-sm font-medium transition';
+        btn.dataset.idx = i;
+        btn.innerHTML = `<span class="font-sci text-cyan-400 mr-2">${String.fromCharCode(65 + i)}.</span>${opt}`;
+        btn.onclick = () => this.answerQuestion(i === q.answer, btn);
+        area.appendChild(btn);
+      });
+    } else if (q.type === 'tf') {
+      [true, false].forEach(val => {
+        const btn = document.createElement('button');
+        btn.className = 'w-full py-3.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 hover:border-cyan-400 text-white font-sci font-bold text-sm transition';
+        btn.textContent = val ? '✅ TRUE' : '❌ FALSE';
+        btn.onclick = () => this.answerQuestion(val === q.answer, btn);
+        area.appendChild(btn);
+      });
+    } else if (q.type === 'match') {
+      this.matchRightShuffled = [...q.pairs].map(p => p.right).sort(() => Math.random() - 0.5);
+      this.renderMatchingUI();
+    }
+
+    this.updateQTimerUI();
+    clearInterval(this.qInterval);
+    this.qInterval = setInterval(() => {
+      if (this.paused) return;
+      this.qTimeLeft -= 0.25;
+      this.updateQTimerUI();
+      if (this.qTimeLeft <= 0) {
+        clearInterval(this.qInterval);
+        this.answerQuestion(false, null, true);
+      }
+    }, 250);
+
+    this.openModal('modal-question');
+  },
+
+  renderMatchingUI() {
+    const q = this.currentQ;
+    const area = document.getElementById('qOptionsArea');
+    area.innerHTML = '';
+
+    const helper = document.createElement('p');
+    helper.className = 'text-[11px] text-slate-400 text-center mb-2';
+    helper.textContent = 'Connect all 4 pairs. Click a connected item again to change or remove its pair. Colors do not indicate correctness.';
+    area.appendChild(helper);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'grid grid-cols-2 gap-3';
+    const leftCol = document.createElement('div'); leftCol.className = 'space-y-2';
+    const rightCol = document.createElement('div'); rightCol.className = 'space-y-2';
+
+    const getUsedColorForLeft = (lIdx) => this.matchConnections[lIdx] ? this.matchConnections[lIdx].color : null;
+    const getLeftForRight = (rIdx) => Object.keys(this.matchConnections).find(k => this.matchConnections[k].rightIdx === rIdx);
+
+    const getNextFreeColor = () => {
+      const used = Object.values(this.matchConnections).map(c => c.color);
+      return this.matchPalette.find(c => !used.includes(c)) || this.matchPalette[0];
+    };
+
+    q.pairs.forEach((p, lIdx) => {
+      const b = document.createElement('button');
+      const color = getUsedColorForLeft(lIdx);
+      b.className = 'w-full px-3 py-2.5 rounded-xl bg-slate-900 border-2 text-xs sm:text-sm font-semibold text-white text-left transition';
+      b.style.borderColor = color ? color : (this.matchSelectedLeft === lIdx ? '#22d3ee' : 'rgba(100,116,139,0.5)');
+      if (color) {
+        b.style.backgroundColor = `${color}28`;
+      } else if (this.matchSelectedLeft === lIdx) {
+        b.style.boxShadow = '0 0 0 2px #22d3ee';
+      }
+      b.textContent = p.left;
+      b.onclick = () => {
+        if (this.matchConnections[lIdx]) {
+          delete this.matchConnections[lIdx];
+          this.matchSelectedLeft = lIdx;
+        } else {
+          this.matchSelectedLeft = (this.matchSelectedLeft === lIdx) ? null : lIdx;
+        }
+        this.renderMatchingUI();
+      };
+      leftCol.appendChild(b);
+    });
+
+    this.matchRightShuffled.forEach((txt, rIdx) => {
+      const linkedLeftKey = getLeftForRight(rIdx);
+      const color = linkedLeftKey !== undefined ? this.matchConnections[linkedLeftKey].color : null;
+      const b = document.createElement('button');
+      b.className = 'w-full px-3 py-2.5 rounded-xl bg-slate-900 border-2 text-xs sm:text-sm text-slate-200 text-left transition';
+      b.style.borderColor = color ? color : 'rgba(71,85,105,0.8)';
+      if (color) b.style.backgroundColor = `${color}28`;
+      b.textContent = txt;
+      b.onclick = () => {
+        if (this.matchSelectedLeft === null) {
+          if (linkedLeftKey !== undefined) {
+            delete this.matchConnections[linkedLeftKey];
+            this.renderMatchingUI();
+          } else {
+            this.showToast('Select an item on the left first!');
+          }
+          return;
+        }
+        if (linkedLeftKey !== undefined) delete this.matchConnections[linkedLeftKey];
+        if (this.matchConnections[this.matchSelectedLeft]) delete this.matchConnections[this.matchSelectedLeft];
+        this.matchConnections[this.matchSelectedLeft] = { rightIdx: rIdx, color: getNextFreeColor() };
+        this.matchSelectedLeft = null;
+        this.renderMatchingUI();
+      };
+      rightCol.appendChild(b);
+    });
+
+    wrap.appendChild(leftCol);
+    wrap.appendChild(rightCol);
+    area.appendChild(wrap);
+
+    const submitBtn = document.createElement('button');
+    const totalConnected = Object.keys(this.matchConnections).length;
+    submitBtn.className = 'btn-sci mt-3 w-full py-2.5 rounded-xl bg-cyan-500 text-slate-950 font-sci font-bold text-xs tracking-wider disabled:opacity-40';
+    submitBtn.disabled = totalConnected < q.pairs.length;
+    submitBtn.textContent = `SUBMIT MATCHING (${totalConnected}/${q.pairs.length})`;
+    submitBtn.onclick = () => {
+      const allCorrect = q.pairs.every((p, lIdx) => {
+        const conn = this.matchConnections[lIdx];
+        return conn && this.matchRightShuffled[conn.rightIdx] === p.right;
+      });
+      this.answerQuestion(allCorrect);
+    };
+    area.appendChild(submitBtn);
+  },
+
+  updateQTimerUI() {
+    document.getElementById('qTimerDisplay').textContent = `${Math.max(0, Math.ceil(this.qTimeLeft))}s`;
+    const pct = Math.max(0, (this.qTimeLeft / this.qTimeMax) * 100);
+    const bar = document.getElementById('qTimerBar');
+    bar.style.width = `${pct}%`;
+    bar.className = `h-full transition-all duration-200 ${pct < 30 ? 'bg-rose-500' : pct < 60 ? 'bg-amber-400' : 'bg-gradient-to-r from-cyan-400 to-emerald-400'}`;
+  },
+
+  answerQuestion(isCorrect, clickedBtn = null, isTimeout = false) {
+    clearInterval(this.qInterval);
+    this.answeredCount++;
+    const fbBox = document.getElementById('qFeedbackBox');
+    const fbTitle = document.getElementById('qFeedbackTitle');
+    document.getElementById('qExplanation').textContent = this.currentQ.exp;
+
+    // Disable buttons
+    document.querySelectorAll('#qOptionsArea button').forEach(b => b.disabled = true);
+
+    if (isCorrect) {
+      sound.play('correct');
+      this.correctCount++;
+      this.streak++;
+      const speedBonus = Math.round(this.qTimeLeft * 5);
+      const mult = this.activeDouble ? 2 : 1;
+      const pts = (100 + speedBonus) * mult;
+      this.score += pts;
+      this.players[this.activePlayerIdx].score += pts;
+      this.bot.state = 'celebrate';
+      this.bot.stateTimer = 1.6;
+      fbBox.className = 'mt-5 p-4 rounded-2xl border bg-emerald-500/15 border-emerald-400/50';
+      fbTitle.className = 'font-sci font-bold text-sm mb-1 text-emerald-400';
+      fbTitle.textContent = `✅ CORRECT! +${pts} pts${mult === 2 ? ' (2x XP!)' : ''}`;
+      if (clickedBtn) clickedBtn.classList.add('bg-emerald-500/25', 'border-emerald-400');
+    } else {
+      sound.play('wrong');
+      if (this.activeShield) {
+        this.showToast('🛡️ Shield protected your streak!');
+      } else {
+        this.streak = 0;
+      }
+      this.bot.state = isTimeout ? 'timeout' : 'wrong';
+      this.bot.stateTimer = 1.6;
+      fbBox.className = 'mt-5 p-4 rounded-2xl border bg-rose-500/15 border-rose-400/50';
+      fbTitle.className = 'font-sci font-bold text-sm mb-1 text-rose-400';
+      fbTitle.textContent = isTimeout ? '⏰ TIME OUT! Review the explanation:' : '❌ INCORRECT! Review the explanation:';
+      if (clickedBtn) clickedBtn.classList.add('bg-rose-500/25', 'border-rose-400');
+    }
+
+    this.currentCp.solved = true;
+    if (this.checkpoints.every(c => c.solved)) this.doorOpen = true;
+    if (this.mode === 'team') this.activePlayerIdx = (this.activePlayerIdx + 1) % this.players.length;
+    this.updateHUD();
+    fbBox.classList.remove('hidden');
+  },
+
+  closeQuestionModal() {
+    this.currentQ = null;
+    this.currentCp = null;
+    this.closeModal('modal-question');
+    if (this.doorOpen) this.showToast('🚪 All checkpoints cleared! Head to the Exit Door!');
+  },
+
+  // --- Power-Ups ---
+  usePowerUp(type) {
+    if (this.puCounts[type] <= 0) return;
+    if (!this.currentQ && (type === 'fifty' || type === 'freeze' || type === 'hint')) {
+      return this.showToast('Use this power-up during a question!');
+    }
+    this.puCounts[type]--;
+    this.updatePowerUpUI();
+    sound.play('powerup');
+    this.bot.state = 'powerup';
+    this.bot.stateTimer = 1.2;
+
+    if (type === 'fifty') {
+      if (this.currentQ.type !== 'mcq') return this.showToast('50/50 works on Multiple Choice questions.');
+      let removed = 0;
+      document.querySelectorAll('.q-opt').forEach(b => {
+        if (Number(b.dataset.idx) !== this.currentQ.answer && removed < 2) {
+          b.style.opacity = '0.2'; b.disabled = true; removed++;
+        }
+      });
+    } else if (type === 'freeze') {
+      this.qTimeLeft += 10;
+      this.qTimeMax = Math.max(this.qTimeMax, this.qTimeLeft);
+      this.updateQTimerUI();
+      this.showToast('❄️ Time Freeze: +10 seconds!');
+    } else if (type === 'shield') {
+      this.activeShield = true;
+      document.getElementById('qActiveBuffs').textContent += ' 🛡️';
+      this.showToast('🛡️ Streak Shield active!');
+    } else if (type === 'hint') {
+      const h = document.getElementById('qHintBox');
+      h.textContent = `💡 HINT: ${this.currentQ.hint || 'Review Chapter II Pages 6–10 carefully.'}`;
+      h.classList.remove('hidden');
+    } else if (type === 'double') {
+      this.activeDouble = true;
+      document.getElementById('qActiveBuffs').textContent += ' ✨2x';
+      this.showToast('✨ Double XP armed for next question!');
+    }
+  },
+
+  // --- Level Complete & Victory ---
+  completeLevel() {
+    if (this.levelIdx < LEVELS.length - 1) {
+      const acc = this.answeredCount ? Math.round((this.correctCount / this.answeredCount) * 100) : 100;
+      document.getElementById('lcSubtitle').textContent = `${LEVELS[this.levelIdx].name} Complete!`;
+      document.getElementById('lcScore').textContent = this.score;
+      document.getElementById('lcAccuracy').textContent = `${acc}%`;
+      this.openModal('modal-level-complete');
+    } else {
+      this.finishGame();
+    }
+  },
+  nextLevel() {
+    this.closeModal('modal-level-complete');
+    this.loadLevel(this.levelIdx + 1);
+  },
+  finishGame() {
+    this.inGame = false;
+    clearInterval(this.elapsedTimer);
+    const acc = this.answeredCount ? Math.round((this.correctCount / this.answeredCount) * 100) : 100;
+    const rank = acc >= 90 ? 'S+' : acc >= 80 ? 'A' : acc >= 70 ? 'B' : 'C';
+
+    document.getElementById('vicScore').textContent = this.score;
+    document.getElementById('vicAccuracy').textContent = `${acc}%`;
+    document.getElementById('vicTime').textContent = this.formatTime(this.elapsedSec);
+    document.getElementById('vicRank').textContent = rank;
+
+    if (this.mode === 'team') {
+      document.getElementById('vicTeamBreakdown').classList.remove('hidden');
+      const sorted = [...this.players].sort((a, b) => b.score - a.score);
+      document.getElementById('vicTeamList').innerHTML = sorted.map((p, i) => `
+        <div class="flex justify-between px-3 py-1.5 rounded-lg bg-slate-950/70">
+          <span>#${i + 1} ${p.name}</span>
+          <span class="font-sci text-emerald-400">${p.score} pts</span>
+        </div>
+      `).join('');
+    } else {
+      document.getElementById('vicTeamBreakdown').classList.add('hidden');
+    }
+
+    // Save to Leaderboard
+    this.leaderboard.push({
+      name: this.mode === 'team' ? `Team (${this.players.length})` : this.players[0].name,
+      score: this.score,
+      acc,
+      time: this.elapsedSec,
+      date: new Date().toLocaleDateString()
+    });
+    this.leaderboard.sort((a, b) => b.score - a.score);
+    this.leaderboard = this.leaderboard.slice(0, 20);
+    localStorage.setItem('ml_lb_v3', JSON.stringify(this.leaderboard));
+    this.renderLeaderboard();
+    this.showView('view-victory');
+  },
+
+  openLeaderboard() {
+    this.renderLeaderboard();
+    this.openModal('modal-leaderboard');
+  },
+  renderLeaderboard() {
+    const el = document.getElementById('leaderboardList');
+    if (!this.leaderboard.length) {
+      el.innerHTML = `<div class="text-center text-slate-400 py-6">No scores recorded yet. Be the first explorer!</div>`;
+      return;
+    }
+    el.innerHTML = this.leaderboard.map((r, i) => `
+      <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900 border border-slate-800">
+        <div class="flex items-center gap-2">
+          <span class="font-sci text-cyan-400 font-bold w-6">#${i + 1}</span>
+          <span class="font-semibold text-white">${r.name}</span>
+        </div>
+        <div class="flex items-center gap-3 text-xs">
+          <span class="text-emerald-400 font-sci font-bold">${r.score}</span>
+          <span class="text-slate-400">${r.acc}%</span>
+        </div>
+      </div>
+    `).join('');
+  },
+
+  // --- Host Dashboard (Password: Abdallah137) ---
+  openHostAuth() {
+    document.getElementById('hostPasswordInput').value = '';
+    document.getElementById('hostAuthError').classList.add('hidden');
+    this.openModal('modal-host-auth');
+  },
+  verifyHost() {
+    const pwd = document.getElementById('hostPasswordInput').value;
+    if (pwd === 'Abdallah137') {
+      this.closeModal('modal-host-auth');
+      this.refreshHostDashboard();
+      this.openModal('modal-host-dashboard');
+    } else {
+      document.getElementById('hostAuthError').classList.remove('hidden');
+    }
+  },
+  switchHostTab(tab) {
+    ['overview', 'questions', 'settings'].forEach(t => {
+      document.getElementById(`host-tab-${t}`).classList.toggle('hidden', t !== tab);
+    });
+    document.querySelectorAll('.host-tab').forEach(b => {
+      const active = b.dataset.tab === tab;
+      b.className = `host-tab px-4 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap ${active ? 'bg-cyan-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`;
+    });
+    if (tab === 'questions') this.renderHostQuestions();
+  },
+  refreshHostDashboard() {
+    document.getElementById('hdLevel').textContent = this.levelIdx + 1;
+    document.getElementById('hdScore').textContent = this.score;
+    document.getElementById('hdPlayersCount').textContent = Math.max(1, this.players.length);
+    const total = [1, 2, 3].reduce((acc, k) => acc + (this.banks[k]?.length || 0), 0);
+    document.getElementById('hdTotalQs').textContent = total;
+    document.getElementById('hdPlayersTable').innerHTML = (this.players.length ? this.players : [{ name: this.getPlayerName(), score: this.score }]).map(p => `
+      <tr>
+        <td class="py-2 pr-3 font-semibold text-white">${p.name}</td>
+        <td class="py-2 pr-3 text-cyan-300 font-sci">${this.roomCode || 'SOLO'}</td>
+        <td class="py-2 pr-3 text-emerald-400 font-sci">${p.score}</td>
+        <td class="py-2 text-slate-300">${this.inGame ? (this.paused ? 'Paused' : 'Playing') : 'Idle'}</td>
+      </tr>
+    `).join('');
+
+    document.getElementById('cfgTimerMcq').value = this.settings.timers.mcq;
+    document.getElementById('cfgTimerTf').value = this.settings.timers.tf;
+    document.getElementById('cfgTimerMatch').value = this.settings.timers.match;
+  },
+  hostControl(action) {
+    if (action === 'start') { this.closeModal('modal-host-dashboard'); this.startSolo(); }
+    if (action === 'pause') { this.paused = true; document.getElementById('pausedOverlay').classList.remove('hidden'); this.showToast('Game Paused.'); }
+    if (action === 'resume') { this.resumeGame(); }
+    if (action === 'restart') { this.closeModal('modal-host-dashboard'); this.beginMission(); }
+    this.refreshHostDashboard();
+  },
+  resumeGame() {
+    this.paused = false;
+    document.getElementById('pausedOverlay').classList.add('hidden');
+  },
+  renderHostQuestions() {
+    const lvl = document.getElementById('hdBankFilter').value;
+    const list = this.banks[lvl] || [];
+    document.getElementById('hdQuestionsList').innerHTML = list.map((q, i) => `
+      <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-start justify-between gap-3">
+        <div class="text-xs">
+          <span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold uppercase mr-1">${q.type}</span>
+          <span class="text-white font-semibold">${q.q}</span>
+        </div>
+        <button onclick="app.deleteHostQuestion(${lvl}, ${i})" class="text-rose-400 hover:text-rose-300 text-xs font-bold">Delete</button>
+      </div>
+    `).join('');
+  },
+  addBlankHostQuestion() {
+    const lvl = document.getElementById('hdBankFilter').value;
+    this.banks[lvl].push({
+      id: `custom-${Date.now()}`,
+      type: 'mcq',
+      diff: lvl === '1' ? 'Easy' : lvl === '2' ? 'Medium' : 'Hard',
+      q: 'Custom Question: Edit in Host Bank (Chapter II, Pages 6–10)',
+      options: ['Option A', 'Option B', 'Option C', 'Option D'],
+      answer: 0,
+      hint: 'Check course PDF.',
+      exp: 'Custom explanation added via Host Dashboard.'
+    });
+    localStorage.setItem('ml_banks_v3', JSON.stringify(this.banks));
+    this.renderHostQuestions();
+    this.refreshHostDashboard();
+    this.showToast('Question added to bank!');
+  },
+  deleteHostQuestion(lvl, idx) {
+    this.banks[lvl].splice(idx, 1);
+    localStorage.setItem('ml_banks_v3', JSON.stringify(this.banks));
+    this.renderHostQuestions();
+    this.refreshHostDashboard();
+  },
+  saveHostSettings() {
+    this.settings.timers.mcq = Number(document.getElementById('cfgTimerMcq').value) || 20;
+    this.settings.timers.tf = Number(document.getElementById('cfgTimerTf').value) || 15;
+    this.settings.timers.match = Number(document.getElementById('cfgTimerMatch').value) || 25;
+    this.settings.powerups.fifty = document.getElementById('cfgPuFifty').checked;
+    this.settings.powerups.freeze = document.getElementById('cfgPuFreeze').checked;
+    this.settings.powerups.shield = document.getElementById('cfgPuShield').checked;
+    this.settings.powerups.hint = document.getElementById('cfgPuHint').checked;
+    this.settings.powerups.double = document.getElementById('cfgPuDouble').checked;
+    localStorage.setItem('ml_settings_v3', JSON.stringify(this.settings));
+    this.showToast('Host settings saved!');
+  },
+  exportReport(format) {
+    const data = this.leaderboard;
+    let content = '', mime = 'application/json', ext = 'json';
+    if (format === 'csv') {
+      mime = 'text/csv'; ext = 'csv';
+      content = 'Name,Score,Accuracy,TimeSec,Date\n' + data.map(r => `${r.name},${r.score},${r.acc},${r.time},${r.date}`).join('\n');
+    } else {
+      content = JSON.stringify(data, null, 2);
+    }
+    const blob = new Blob([content], { type: mime });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `motion_lab_report.${ext}`;
+    a.click();
+    this.showToast(`Report exported as ${ext.toUpperCase()}!`);
+  },
+
+  formatTime(s) {
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  },
+
+  // --- Animation Loops ---
+  startAnimationLoops() {
+    let last = performance.now();
+    const tick = (now) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const t = now / 1000;
+
+      // 1. Hero Preview Bot
+      const hero = document.getElementById('heroBotCanvas');
+      if (hero && !document.getElementById('view-home').classList.contains('hidden')) {
+        const dpr = window.devicePixelRatio || 1;
+        if (hero.width !== hero.clientWidth * dpr) { hero.width = hero.clientWidth * dpr; hero.height = hero.clientHeight * dpr; }
+        const hctx = hero.getContext('2d');
+        hctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        hctx.clearRect(0, 0, hero.clientWidth, hero.clientHeight);
+        drawMotionBot(hctx, hero.clientWidth / 2, hero.clientHeight / 2 + 12, Math.min(hero.clientWidth, hero.clientHeight) * 0.62, 'idle', t, 1, '#22D3EE');
+      }
+
+      // 2. Victory Dancing Bot
+      const vic = document.getElementById('victoryBotCanvas');
+      if (vic && !document.getElementById('view-victory').classList.contains('hidden')) {
+        const dpr = window.devicePixelRatio || 1;
+        if (vic.width !== vic.clientWidth * dpr) { vic.width = vic.clientWidth * dpr; vic.height = vic.clientHeight * dpr; }
+        const vctx = vic.getContext('2d');
+        vctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        vctx.clearRect(0, 0, vic.clientWidth, vic.clientHeight);
+        drawMotionBot(vctx, vic.clientWidth / 2, vic.clientHeight / 2 + 14, vic.clientWidth * 0.65, 'victory', t, 1, '#10B981');
+      }
+
+      // 3. Active Maze Canvas
+      const gc = document.getElementById('gameCanvas');
+      if (gc && this.inGame) {
+        const dpr = window.devicePixelRatio || 1;
+        if (gc.width !== gc.clientWidth * dpr || gc.height !== gc.clientHeight * dpr) {
+          gc.width = gc.clientWidth * dpr; gc.height = gc.clientHeight * dpr;
+        }
+        const ctx = gc.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const w = gc.clientWidth, h = gc.clientHeight;
+        const rows = this.grid.length, cols = this.grid[0].length;
+        const tw = w / cols, th = h / rows;
+        const lvl = LEVELS[this.levelIdx];
+
+        // Smooth Bot Interpolation
+        this.bot.px += (this.bot.gx - this.bot.px) * Math.min(1, dt * 12);
+        this.bot.py += (this.bot.gy - this.bot.py) * Math.min(1, dt * 12);
+        if (this.bot.stateTimer > 0) {
+          this.bot.stateTimer -= dt;
+          if (this.bot.stateTimer <= 0) this.bot.state = 'idle';
+        }
+
+        // Draw Maze
+        ctx.clearRect(0, 0, w, h);
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < cols; x++) {
+            const cell = this.grid[y][x];
+            const px = x * tw, py = y * th;
+            if (cell === 1) {
+              ctx.fillStyle = lvl.wallColor;
+              ctx.fillRect(px + 1, py + 1, tw - 2, th - 2);
+              ctx.strokeStyle = lvl.accent + '44';
+              ctx.lineWidth = 1;
+              ctx.strokeRect(px + 2, py + 2, tw - 4, th - 4);
+            } else {
+              ctx.fillStyle = lvl.floorColor;
+              ctx.fillRect(px, py, tw, th);
+              ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+              ctx.strokeRect(px, py, tw, th);
+            }
+
+            // Exit Door
+            if (cell === 4) {
+              ctx.fillStyle = this.doorOpen ? '#10B981' : '#475569';
+              ctx.shadowColor = this.doorOpen ? '#10B981' : 'transparent';
+              ctx.shadowBlur = this.doorOpen ? 18 : 0;
+              roundRect(ctx, px + tw * 0.15, py + th * 0.15, tw * 0.7, th * 0.7, 8);
+              ctx.fill();
+              ctx.shadowBlur = 0;
+              ctx.fillStyle = '#0B1120';
+              ctx.font = `bold ${Math.round(Math.min(tw, th) * 0.3)}px Orbitron, sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(this.doorOpen ? 'EXIT' : 'LOCK', px + tw / 2, py + th / 2);
+            }
+          }
+        }
+
+        // Draw Glowing Checkpoints
+        this.checkpoints.forEach(cp => {
+          const cx = cp.x * tw + tw / 2;
+          const cy = cp.y * th + th / 2;
+          const r = Math.min(tw, th) * 0.24 * (1 + Math.sin(t * 4 + cp.x) * 0.12);
+          ctx.save();
+          if (!cp.solved) {
+            ctx.fillStyle = lvl.accent;
+            ctx.shadowColor = lvl.accent;
+            ctx.shadowBlur = 16;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#0B1120';
+            ctx.font = `bold ${Math.round(r * 1.1)}px Orbitron, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('?', cx, cy + 1);
+          } else {
+            ctx.fillStyle = '#10B98155';
+            ctx.beginPath();
+            ctx.arc(cx, cy, r * 0.7, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        });
+
+        // Draw Motion Bot on top
+        drawMotionBot(
+          ctx,
+          this.bot.px * tw + tw / 2,
+          this.bot.py * th + th / 2 + th * 0.05,
+          Math.min(tw, th) * 0.92,
+          this.bot.state,
+          t,
+          this.bot.facing,
+          lvl.accent
+        );
+      }
+
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+};
+
+window.addEventListener('DOMContentLoaded', () => app.init());
+</script>
+</body>
+</html>
